@@ -1,0 +1,37 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MDLN | قیمت‌گذاری</title>
+<style>
+*{box-sizing:border-box}body{--bg:#edf1fa;--fg:#132143;--card:#fafcff;--shade:#cad3e7;--light:#fff;--accent:#6242d9;background:var(--bg);color:var(--fg);font:15px/2 Tahoma,Arial;margin: auto;max-width:560px;padding:24px}body.dark{--bg:#10172a;--fg:#eff4ff;--card:#1b2540;--shade:#090f21;--light:#212e4c;--accent:#b1a0ff}header,section,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}article,form,button{border-radius:25px;box-shadow:7px 9px 21px var(--shade),-6px -6px 18px var(--light);padding:20px;margin:20px 0}article{background:radial-gradient(ellipse at top left,#6658fd,transparent 65%),linear-gradient(130deg,#2b2c87,#101632);color:white;position:relative;overflow:hidden;transition:.3s}article:before{content:'';width:128px;height:128px;position:absolute;left:-15px;top:-49px;background:radial-gradient(circle at 35% 32%,white,#99edff 6%,#9072fc 30%,#44278b 58%,#81cafa 74%);border-radius:50%;box-shadow:0 0 28px #abc9ff70}article:hover{transform:perspective(800px) rotateX(3deg)}h1{font-size:21px;margin:0}strong{display:block;font-size:clamp(19px,6vw,31px);overflow-wrap:anywhere}footer{border-top:1px solid #ffffff38;padding-top:10px;margin-top:12px}input,button{background:var(--card);border:0;color:inherit;font:inherit;padding:10px 14px;border-radius:15px}input{direction:ltr;width:100%;box-shadow:inset 2px 3px 6px var(--shade);margin:5px 0 12px}label{display:block;flex:1;min-width:0}button{cursor:pointer;margin:0;color:var(--accent);transition:.16s}button:active{transform:scale(.96)}form button{width:100%;background:linear-gradient(125deg,#886fff,#5131ce);color:white}small{color:var(--accent)}p{font-size:13px}output{display:block;text-align:center}bdi{direction:ltr} @media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}
+</style>
+<header><div><small dir=ltr>MDLN / @mdln_ai</small><h1>مدیریت قیمت‌ها</h1></div><button id=theme>تم تیره</button></header>
+<article aria-live=polite>قیمت نمایشی مشتری<strong id=total></strong><footer>فروش دلاری<bdi id=sale></bdi></footer><footer>سود ناخالص<bdi id=profit></bdi></footer></article>
+<form id=editor>
+<label>نرخ هر دلار به ریال<input type=number id=rate min=1 max=100000000 required placeholder="IRR / USD"></label>
+<section><label>خرید دلاری<input type=number id=cost min=.0001 max=10000 step=.0001 required></label><label>سود روی خرید ٪<input type=number id=markup min=0 max=1000 step=.01 required></label></section>
+<label>قیمت فروش دلاری دستی (اختیاری)<input type=number id=fixed min=.0001 max=100000 step=.0001 placeholder="USD"></label>
+<p>قیمت دستی جای درصد سود را می‌گیرد. مبلغ ریالی به نزدیک‌ترین ریال گرد می‌شود.</p>
+<button>ذخیره روی این دستگاه</button><output id=msg></output></form>
+<small>پیش‌نمایش محلی · نرخ اولیه نمونه است</small>
+<p>این محاسبه برای یک محصول آزمایشی است. نرخ زنده، پرداخت و تغییر قیمت فروشگاه فعال نیستند.</p>
+<script>
+function quote(cost,markup,rate,fixed){
+ const sale=fixed??Math.round(cost*(10000+Math.round(markup*100))/10000)
+ return {sale,profit:sale-cost,irr:Math.round(sale*rate/10000)}
+}
+const el=id=>document.getElementById(id), fields=['rate','cost','markup','fixed'].map(el)
+let values=[1000000,0.8,25,'']
+try{values=JSON.parse(localStorage.getItem('mdln-demo-v1'))||values}catch{}
+fields.forEach((f,i)=>f.value=values[i])
+function recalc(){
+ el('msg').textContent=''
+ el('markup').disabled=!!el('fixed').value
+ const [rate,cost,markup,fixed]=fields.map(f=>f.valueAsNumber)
+ const q=el('editor').checkValidity()?quote(Math.round(cost*10000),markup,rate,Number.isNaN(fixed)?null:Math.round(fixed*10000)):null
+ el('total').textContent=q?q.irr.toLocaleString('fa-IR')+' ریال':'مقادیر را بررسی کن'
+ for(const key of ['sale','profit'])el(key).textContent=q?'$ '+(q[key]/10000).toFixed(4):'—'
+ if(q?.profit<0)el('msg').textContent='هشدار، فروش زیر قیمت خرید است.'
+}
+el('editor').oninput=recalc
+el('editor').onsubmit=e=>{e.preventDefault();recalc();try{localStorage.setItem('mdln-demo-v1',JSON.stringify(fields.map(f=>f.value)));el('msg').textContent+=' ذخیره شد.'}catch{el('msg').textContent='ذخیره محلی در دسترس نیست.'}}
+el('theme').onclick=e=>e.target.textContent=document.body.classList.toggle('dark')?'تم روشن':'تم تیره'
+recalc()
+</script></html>
