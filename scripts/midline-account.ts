@@ -60,10 +60,10 @@ left join public.wallets w on w.tg_id = u.tg_id
 where u.tg_id = $1::bigint
 `;
 
-export function tomanToRial(value: string): string {
+export function validateToman(value: string): string {
   if (typeof value !== "string" || !/^-?\d+$/.test(value))
     throw new Error("Invalid MidLine amount");
-  return String(BigInt(value) * 10n);
+  return value;
 }
 
 function timestamp(value: string): number {
@@ -82,21 +82,26 @@ export function midlineAccountSource(query: ReadAccountRows): ReadSource {
 
     return {
       account: rows.account,
-      wallet: rows.balance === null ? null : {
-        owner: rows.account.key,
-        unit: "IRR",
-        balance: tomanToRial(rows.balance),
-        transactions: rows.transactions.map(({ amount, at, ...entry }) => ({
-          ...entry,
-          unit: "IRR",
-          deltaIRR: tomanToRial(amount),
-          at: timestamp(at),
-        })),
-      },
+      wallet:
+        rows.balance === null
+          ? null
+          : {
+              owner: rows.account.key,
+              unit: "TOMAN",
+              balance: validateToman(rows.balance),
+              transactions: rows.transactions.map(
+                ({ amount, at, ...entry }) => ({
+                  ...entry,
+                  unit: "TOMAN",
+                  deltaToman: validateToman(amount),
+                  at: timestamp(at),
+                }),
+              ),
+            },
       orders: rows.orders.map(({ amount, at, ...order }) => ({
         ...order,
-        unit: "IRR",
-        amount: tomanToRial(amount),
+        unit: "TOMAN",
+        amount: validateToman(amount),
         at: timestamp(at),
       })),
       // Populate after verifying the production subscription eligibility rules.

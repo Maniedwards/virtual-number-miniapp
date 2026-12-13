@@ -447,7 +447,7 @@ export function Discounts() {
               }
             >
               <option value="percent">درصدی</option>
-              <option value="fixed">مبلغ ریالی</option>
+              <option value="fixed">مبلغ تومانی</option>
             </select>
           </label>
           <label>
@@ -468,8 +468,8 @@ export function Discounts() {
             <label key={k}>
               {
                 [
-                  "سقف ریال",
-                  "حداقل خرید ریال",
+                  "سقف تومان",
+                  "حداقل خرید تومان",
                   "حد کل (۰ نامحدود)",
                   "حد هر نفر (۰ نامحدود)",
                   "شروع",

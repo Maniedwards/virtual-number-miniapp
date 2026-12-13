@@ -31,7 +31,7 @@ export function useSaved<T>(key: string, initial: T): [T, (v: T) => boolean] {
 }
 export const fa = (v: string | number | bigint) =>
   BigInt(v).toLocaleString("fa-IR");
-export const money = (v: string | number | bigint) => fa(v) + " ریال";
+export const money = (v: string | number | bigint) => fa(v) + " تومان";
 export const date = (t: number) =>
   new Date(t).toLocaleString("fa-IR", {
     dateStyle: "medium",

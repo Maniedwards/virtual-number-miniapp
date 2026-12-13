@@ -60,7 +60,7 @@ export function AccountRead() {
                     {t.reference}
                     <small>{date(t.at)}</small>
                   </span>
-                  <bdi>{money(t.deltaIRR)}</bdi>
+                  <bdi>{money(t.deltaToman)}</bdi>
                 </section>
               ))}
             </>

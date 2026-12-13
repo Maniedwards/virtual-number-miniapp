@@ -7,9 +7,9 @@ with sync_playwright() as p:
     urls = []
     t.on('request',lambda r: urls.append(r.url))
     t.goto('http://localhost:'+sys.argv[1]+'/account')
-    expect(t.locator('.hero')).to_contain_text('۸۳۰٬۰۰۰',timeout=5000)
+    expect(t.locator('.hero')).to_contain_text('۸۳٬۰۰۰ تومان',timeout=5000)
     assert t.inner_text('body').count('D-12') == 2
-    assert t.inner_text('body').count('۱۷۰٬۰۰۰') == 2
+    assert t.inner_text('body').count('۱۷٬۰۰۰') == 2
     assert 'پایان دوره' in t.inner_text('body')
     t.click('button')
     expect(t.locator('html')).to_have_class('dark')

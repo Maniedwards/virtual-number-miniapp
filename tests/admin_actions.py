@@ -33,7 +33,7 @@ with sync_playwright() as playwright:
         press("گزارش‌ها")
         with page.expect_download() as download:
             page.click("a[download]")
-        assert download.value.path().read_text().startswith("id,product,irr")
+        assert download.value.path().read_text().startswith("id,product,amount_toman")
         press("تنظیمات")
         press("تنظیم نرخ و فروش")
         assert page.inner_text("header h1")=="مدیریت نرخ ارز"

@@ -4,12 +4,6 @@ export function units(value: string, precision = 4) {
   if (frac.length > precision) throw Error("دقت نامعتبر");
   return BigInt(whole + frac.padEnd(precision, "0"));
 }
-export function usd(v: bigint) {
-  const a = v < 0n ? -v : v;
-  return (
-    (v < 0n ? "-" : "") + a / 10000n + "." + String(a % 10000n).padStart(4, "0")
-  );
-}
 export type Rule = {
   markup: string;
   extra?: string;
@@ -28,7 +22,7 @@ export type Settings = {
   off: string[];
 };
 export const initial: Settings = {
-  rate: "1500000",
+  rate: "150000",
   adjust: "0",
   step: "1",
   updated: 0,
@@ -60,25 +54,29 @@ export function quote(
     buy = units(s.costs[id] ?? cost),
     rate = units(s.rate, 0) + units(s.adjust, 0),
     step = units(s.step, 0);
+  // Preserve the supplier cost at USD precision until settlement in whole tomans.
+  const scaledCost = buy * rate * 10000n;
+  const scale = 100000000n;
   const calculated =
-    (buy * (10000n + units(r.markup, 2)) + 5000n) / 10000n +
-    units(r.extra || "0");
-  const floor = buy + units(r.min || "0");
+    buy * rate * (10000n + units(r.markup, 2)) +
+    units(r.extra || "0", 0) * scale;
+  const minimum = scaledCost + units(r.min || "0", 0) * scale;
   const sale = r.fixed
-    ? units(r.fixed)
-    : calculated < floor
-      ? floor
+    ? units(r.fixed, 0) * scale
+    : calculated < minimum
+      ? minimum
       : calculated;
   if (!units(s.rate, 0) || !step || !buy || !sale || !rate)
     throw Error("مقدار صفر");
-  const irr = ((sale * rate + 5000n * step) / (10000n * step)) * step;
-  if (!irr) throw Error("قیمت صفر");
+  const toman = ((sale + (scale * step) / 2n) / (scale * step)) * step;
+  if (!toman) throw Error("قیمت صفر");
+  const settled = toman * scale;
   return {
     key,
-    sale,
-    irr,
+    sale: settled,
+    toman,
     rate,
-    profit: sale - buy,
-    gain: irr - (buy * rate + 5000n) / 10000n,
+    profit: settled - scaledCost,
+    gain: toman - (scaledCost + scale / 2n) / scale,
   };
 }

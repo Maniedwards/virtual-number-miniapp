@@ -316,7 +316,7 @@ function App() {
           </button>
         </div>
         <strong>
-          {hidden ? "••••••" : fa(balance)} <small>ریال</small>
+          {hidden ? "••••••" : fa(balance)} <small>تومان</small>
         </strong>
         <small>{name} · MDLN ۰۰۱</small>
       </article>
@@ -759,7 +759,7 @@ function App() {
                 />
               </label>
               <label>
-                حداقل مبلغ (ریال)
+                حداقل مبلغ (تومان)
                 <input
                   type="number"
                   min="0"
@@ -896,7 +896,7 @@ function App() {
                       if (!credit(result.credits)) return;
                     } else
                       credit([
-                        { amount: "1000000", time: Date.now() },
+                        { amount: "100000", time: Date.now() },
                         ...credits,
                       ]);
                   } catch {
@@ -907,7 +907,7 @@ function App() {
                   show("اعتبار آزمایشی اضافه شد");
                 }}
               >
-                افزودن ۱٬۰۰۰٬۰۰۰ ریال آزمایشی
+                افزودن ۱۰۰٬۰۰۰ تومان آزمایشی
               </button>
             )}
             <Suspense fallback={<div className="loading" />}>

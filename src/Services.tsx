@@ -542,7 +542,7 @@ export function Affiliate({ admin = false }: { admin?: boolean }) {
   const [copied, copy] = useState("");
   const [status, filter] = useState("");
   const csv = [
-    "ref,amount,status",
+    "ref,amount_toman,status",
     ...rows.map((r) => [r.ref, r.amount, r.status].join(",")),
   ].join("\n");
   return (

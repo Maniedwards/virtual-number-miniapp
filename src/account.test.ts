@@ -1,3 +1,4 @@
+import { midlineAccountSource } from "../scripts/midline-account";
 import { expect, test } from "vitest";
 import { createHmac, randomUUID } from "node:crypto";
 import { readOwn } from "../scripts/account";
@@ -15,23 +16,23 @@ const base: OwnedSnapshot = {
   account: { key: owner, displayName: "sample", blocked: false },
   wallet: {
     owner,
-    unit: "IRR",
+    unit: "TOMAN",
     balance: "9007199254740993",
     transactions: [
       {
         id: "private",
         owner,
-        unit: "IRR",
+        unit: "TOMAN",
         at: 1,
         reference: "a",
-        deltaIRR: "-20",
+        deltaToman: "-20",
       },
     ],
   },
   orders: [
     {
       owner,
-      unit: "IRR",
+      unit: "TOMAN",
       reference: "a",
       title: "x",
       status: "demo",
@@ -47,7 +48,7 @@ test("own projection and exact amounts", async () => {
   const { view } = await read(base);
   expect(view?.wallet?.balance).toBe("9007199254740993");
   expect(view?.wallet?.transactions).toEqual([
-    { reference: "a", at: 1, deltaIRR: "-20" },
+    { reference: "a", at: 1, deltaToman: "-20" },
   ]);
   expect(view?.orders[0].amount).toBe("20");
   expect(view?.subscriptions).toEqual([{ title: "x", endsAt: 2 }]);
@@ -97,4 +98,33 @@ test("offline and unconfirmed currency", async () => {
   expect(
     await read({ ...base, orders: [{ ...base.orders[0], unit: "unknown" }] }),
   ).toEqual({ status: 503 });
+});
+
+test("MidLine toman amounts reach the read model unchanged", async () => {
+  const source = midlineAccountSource(async (_statement, args) => {
+    expect(args).toEqual([owner]);
+    const at = "2026-12-13T00:00:00Z";
+    return {
+      account: base.account,
+      balance: "83000",
+      transactions: [
+        { id: "1", owner, amount: "-17000", reference: "D-12", at },
+      ],
+      orders: [
+        {
+          owner,
+          amount: "17000",
+          reference: "D-12",
+          title: "Sample",
+          status: "demo",
+          at,
+        },
+      ],
+    };
+  });
+  const result = await readOwn(raw, secret, source);
+  expect(result.view?.unit).toBe("TOMAN");
+  expect(result.view?.wallet?.balance).toBe("83000");
+  expect(result.view?.wallet?.transactions[0].deltaToman).toBe("-17000");
+  expect(result.view?.orders[0].amount).toBe("17000");
 });

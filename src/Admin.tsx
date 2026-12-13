@@ -36,7 +36,7 @@ import {
   Handshake,
 } from "lucide-react";
 import { cost, settings, names, countries, type Order } from "./provider";
-import { quote, usd, type Settings as Config, type Rule } from "./pricing";
+import { quote, type Settings as Config, type Rule } from "./pricing";
 import { fa, date, money, useSaved } from "./ui";
 function percent(value: bigint, base: bigint) {
   const n = ((value < 0n ? -value : value) * 10000n) / base;
@@ -199,7 +199,7 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
       (!until || o.time < Date.parse(until) + 86400000),
   );
   const csv = [
-    "id,product,irr,rate,status,date",
+    "id,product,amount_toman,toman_per_usd,status,date",
     ...report.map((o) =>
       [
         o.id,
@@ -256,7 +256,7 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
           <small>سابقه کافی برای نمودار نیست</small>
         )}
       </div>
-      نرخ دستی دلار · ریال برای یک دلار
+      نرخ دستی · تومان به‌ازای هر دلار
       <h1>{money(BigInt(s.rate) + BigInt(s.adjust))}</h1>
       <small>
         {s.updated ? date(s.updated) : "نرخ نمونه"}{" "}
@@ -298,9 +298,8 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
                 "محصول",
                 "خرید $",
                 "سود ٪",
-                "فروش $",
-                "ریال",
-                "سود $",
+                "فروش (تومان)",
+                "سود (تومان)",
                 "موجودی",
                 "فعال",
                 "ویرایش",
@@ -334,9 +333,8 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
                   </td>
                   <td>{s.costs[v.id] || cost(v)}</td>
                   <td>{r.fixed ? "ثابت" : r.markup}</td>
-                  <td>{usd(q.sale)}</td>
-                  <td>{fa(q.irr)}</td>
-                  <td dir="ltr">{usd(q.profit)}</td>
+                  <td>{fa(q.toman)}</td>
+                  <td>{fa(q.gain)}</td>
                   <td>{fa(v.stock)}</td>
                   <td>
                     <input
@@ -500,7 +498,9 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
           <>
             <article className="hero">
               قیمت فروش · {p.name} · {p.country}
-              <strong>{preview ? money(preview.irr) : "ورودی نامعتبر"}</strong>
+              <strong>
+                {preview ? money(preview.toman) : "ورودی نامعتبر"}
+              </strong>
               {preview && (
                 <>
                   قانون فعال · {scopes[keys.indexOf(preview.key)]} ·{" "}
@@ -510,11 +510,7 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
                     {percent(preview.profit, preview.sale - preview.profit)}٪ ·
                     حاشیه سود از فروش {percent(preview.profit, preview.sale)}٪
                   </small>
-                  <small>
-                    فروش <bdi>${usd(preview.sale)} USD</bdi> · سود{" "}
-                    <bdi>${usd(preview.profit)} USD</bdi> ·{" "}
-                    {money(preview.gain)}
-                  </small>
+                  <small>سود ·{money(preview.gain)}</small>
                   {preview.profit < 0n && "هشدار فروش زیر قیمت خرید"}
                 </>
               )}
@@ -560,7 +556,7 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
                   </select>
                 </label>
                 <label>
-                  خرید USD
+                  خرید دلار (USD)
                   <input
                     dir="ltr"
                     value={buy}
@@ -575,9 +571,9 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
                     {
                       {
                         markup: "درصد سود",
-                        extra: "افزوده USD",
-                        min: "حداقل سود USD",
-                        fixed: "فروش ثابت USD",
+                        extra: "افزوده (تومان)",
+                        min: "حداقل سود (تومان)",
+                        fixed: "فروش ثابت (تومان)",
                       }[k]
                     }
                     <input
@@ -645,7 +641,7 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
           <>
             <div className="panel fields">
               <label>
-                نرخ دلار به ریال
+                تومان به‌ازای هر دلار
                 <input
                   dir="ltr"
                   value={rate}
@@ -653,7 +649,7 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
                 />
               </label>
               <label>
-                افزایش نرخ (ریال)
+                افزایش نرخ (تومان)
                 <input
                   value={adjust}
                   onChange={(e) => setAdjust(e.target.value)}
@@ -816,7 +812,7 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
         )}
         {tab === 9 && (
           <section className="panel">
-            <h2>دریافت خودکار نرخ</h2>تا تأیید منبع نرخ ریالی غیرفعال است.
+            <h2>دریافت خودکار نرخ</h2>تا تأیید منبع نرخ تومانی غیرفعال است.
             <label>
               فاصله بررسی (دقیقه)
               <select

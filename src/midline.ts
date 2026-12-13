@@ -4,13 +4,13 @@ export type Account = { key: string; displayName: string; blocked: boolean };
 export type Transaction = {
   id: string;
   reference: string;
-  deltaIRR: string;
+  deltaToman: string;
   at: number;
 };
 export interface MidLine {
   account(): Promise<Account>;
   wallet(): Promise<{
-    unit: "IRR";
+    unit: "TOMAN";
     balance: string;
     transactions: Transaction[];
   }>;
@@ -33,7 +33,10 @@ export type Ticket = {
   assigned: string;
   messages: { text: string; at: number; admin: boolean }[];
 };
-export type RateSource = { unit: "IRR/USD"; read: () => Promise<string> };
+export type RateSource = {
+  unit: "IRR/USD" | "TOMAN/USD";
+  read: () => Promise<string>;
+};
 export async function nextRate(
   source: RateSource,
   last: number,
@@ -42,22 +45,22 @@ export async function nextRate(
 ) {
   if (!Number.isSafeInteger(minutes) || minutes < 1) throw Error("interval");
   if (now - last < minutes * 60000) return;
-  const rate = await source.read();
-  if (
-    source.unit !== "IRR/USD" ||
-    !/^\d{1,9}$/.test(rate) ||
-    BigInt(rate) <= 0n
-  )
-    throw Error("rate");
-  return { rate, updated: now };
+  const input = await source.read();
+  if (!/^\d{1,10}$/.test(input)) throw Error("rate");
+  const amount = BigInt(input);
+  // Pricing accepts whole tomans. Round a half-toman up at ingestion.
+  const rate = source.unit === "IRR/USD" ? (amount + 5n) / 10n : amount;
+  if (rate <= 0n || rate > 999999999n) throw Error("rate");
+  return { rate: String(rate), unit: "TOMAN/USD" as const, updated: now };
 }
 
 // Verified, normalized read model. No raw database status or expiry inference.
 export type AccountView = {
+  unit: "TOMAN";
   displayName: Account["displayName"];
   wallet: null | {
     balance: string;
-    transactions: Pick<Transaction, "at" | "reference" | "deltaIRR">[];
+    transactions: Pick<Transaction, "at" | "reference" | "deltaToman">[];
   };
   orders: {
     reference: string;

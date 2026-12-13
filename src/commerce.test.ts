@@ -19,10 +19,10 @@ const request = {
   plan: item.country,
   expires: 100,
   coupon: "mdln10",
-  due: "2025000",
+  due: "202500",
   operation: "test",
 };
-const order = settle(request, fixture, initial, offers, [], 3000000n, 10);
+const order = settle(request, fixture, initial, offers, [], 300000n, 10);
 test("empty and hidden catalogs", () => {
   expect(flatten({ goods: [], numbers: [], categories: [] })).toEqual([]);
   expect(
@@ -45,14 +45,14 @@ test("dynamic group, plan selection and activation", () => {
   expect(flatten(c).some((p) => p.category === "new")).toBe(false);
 });
 test("stock and exact order snapshot", () => {
-  expect(order.amount).toBe("2025000");
-  expect(order.original).toBe("2250000");
-  const updated = catalog(fixture, { ...initial, rate: "2000000" }, [
+  expect(order.amount).toBe("202500");
+  expect(order.original).toBe("225000");
+  const updated = catalog(fixture, { ...initial, rate: "200000" }, [
     order,
   ]).find((x) => x.id === item.id)!;
   expect(updated.stock).toBe(item.stock - 1);
-  expect(updated.price).toBe("3000000");
-  expect(order.rate).toBe("1500000");
+  expect(updated.price).toBe("300000");
+  expect(order.rate).toBe("150000");
 });
 test("eligibility and discount restrictions", () => {
   const rule = offers[0];
@@ -65,7 +65,7 @@ test("eligibility and discount restrictions", () => {
     { perUser: 1 },
     { start: "2099-01-01" },
     { end: "2000-01-01" },
-    { minimum: "2250001" },
+    { minimum: "225001" },
   ]) {
     expect(
       discount(item, rule.code, [{ ...rule, ...change }], [order]).valid,
@@ -79,12 +79,8 @@ test("eligibility and discount restrictions", () => {
     "12",
   );
   expect(
-    discount(
-      item,
-      rule.code,
-      [{ ...rule, kind: "fixed", value: "4000000" }],
-      [],
-    ).due,
+    discount(item, rule.code, [{ ...rule, kind: "fixed", value: "400000" }], [])
+      .due,
   ).toBe("0");
 });
 test("reject stale, forged and unaffordable orders", () => {
@@ -103,7 +99,7 @@ test("reject stale, forged and unaffordable orders", () => {
         initial,
         offers,
         [],
-        3000000n,
+        300000n,
         10,
       ),
     ).toThrow();
@@ -116,7 +112,7 @@ test("renewal extends previous expiry and reminders change at threshold", () => 
     initial,
     offers,
     [order],
-    3000000n,
+    300000n,
     12,
   );
   expect(renewed.expires).toBe(10 + 60 * DAY);
@@ -138,20 +134,20 @@ test("category rule precedes global but yields to overrides", () => {
     ...initial,
     rules: { ...initial.rules, "category:ai": { markup: "10" } },
   };
-  expect(quote(settings, item.id, "1").irr).toBe(1650000n);
+  expect(quote(settings, item.id, "1").toman).toBe(165000n);
   expect(
     quote(
       {
         ...settings,
         rules: {
           ...settings.rules,
-          ["fixed:" + item.id]: { fixed: "1", markup: "12" },
+          ["fixed:" + item.id]: { fixed: "150000", markup: "12" },
         },
       },
       item.id,
       "1",
-    ).irr,
-  ).toBe(1500000n);
+    ).toman,
+  ).toBe(150000n);
 });
 test("rate adapter respects interval and rejects failures", async () => {
   const broken = {
@@ -165,4 +161,19 @@ test("rate adapter respects interval and rejects failures", async () => {
   await expect(
     nextRate({ ...broken, read: async () => "0" }, 0, 1),
   ).rejects.toThrow();
+});
+
+test("exchange feeds normalize to toman once", async () => {
+  const fromRial = await nextRate(
+    { unit: "IRR/USD", read: async () => "1500005" },
+    0,
+    1,
+  );
+  expect(fromRial?.rate).toBe("150001");
+  const fromToman = await nextRate(
+    { unit: "TOMAN/USD", read: async () => fromRial!.rate },
+    0,
+    1,
+  );
+  expect(fromToman?.rate).toBe(fromRial?.rate);
 });

@@ -123,7 +123,7 @@ export function catalog(
     const q = quote(s, p.id, p.cost, now, p.category);
     return {
       ...p,
-      price: String(q.irr),
+      price: String(q.toman),
       rate: String(q.rate),
       stock:
         s.pause || s.off.includes(p.id)

@@ -27,21 +27,26 @@ export async function readOwn(
     )
       return { status: 403 };
     const money = (unit: unknown, value: string) => {
-      if (unit !== "IRR" || typeof value !== "string" || !/^-?\d+$/.test(value))
+      if (
+        unit !== "TOMAN" ||
+        typeof value !== "string" ||
+        !/^-?\d+$/.test(value)
+      )
         throw Error("Unverified amount");
       return value;
     };
     return {
       status: 200,
       view: {
+        unit: "TOMAN",
         displayName: account.displayName,
         wallet: wallet && {
           balance: money(wallet.unit, wallet.balance),
           transactions: wallet.transactions.map(
-            ({ at, reference, unit, deltaIRR }) => ({
+            ({ at, reference, unit, deltaToman }) => ({
               at,
               reference,
-              deltaIRR: money(unit, deltaIRR),
+              deltaToman: money(unit, deltaToman),
             }),
           ),
         },

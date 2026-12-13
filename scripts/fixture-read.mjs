@@ -17,7 +17,7 @@ export async function accountRoute(req, res) {
   if (req.method !== "GET" || req.url !== "/fixture/account")
     return res.writeHead(400).end();
   const owner = "101",
-    unit = "IRR",
+    unit = "TOMAN",
     reference = "D-12",
     at = 1796000000000,
     title = "طرح آموزشی";
@@ -29,15 +29,15 @@ export async function accountRoute(req, res) {
           wallet: {
             owner,
             unit,
-            balance: "830000",
+            balance: "83000",
             transactions: [
-              { id: "2", owner, unit, reference, deltaIRR: "-170000", at },
+              { id: "2", owner, unit, reference, deltaToman: "-17000", at },
               {
                 id: "1",
                 owner,
                 unit,
                 reference: "D-11",
-                deltaIRR: "1000000",
+                deltaToman: "100000",
                 at: at - 3600000,
               },
             ],
@@ -48,7 +48,7 @@ export async function accountRoute(req, res) {
               unit,
               reference,
               title,
-              amount: "170000",
+              amount: "17000",
               at,
               status: "تحویل آزمایشی",
             },

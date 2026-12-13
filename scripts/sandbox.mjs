@@ -17,7 +17,7 @@ export function createStore(path) {
     const data = {
       orders: [],
       credits: [],
-      balance: "1500000",
+      balance: "150000",
       // Explicit sandbox fixtures unrelated to buyer activity.
       referral: { link: "", count: 2 },
       commissions: [
@@ -25,13 +25,13 @@ export function createStore(path) {
           ref: "DEMO-001",
           time: 1767225600000,
           status: "تأیید شده",
-          amount: "35000",
+          amount: "3500",
         },
         {
           ref: "DEMO-002",
           time: 1767312000000,
           status: "در انتظار",
-          amount: "20000",
+          amount: "2000",
         },
       ],
     };
@@ -96,7 +96,7 @@ export function createStore(path) {
                   current.orders,
                   BigInt(current.balance),
                 )
-              : { time: Date.now(), amount: "1000000" };
+              : { time: Date.now(), amount: "100000" };
           db.prepare("insert into journal values (?,?,?,?,?)").run(
             scope,
             input.operation,
@@ -125,14 +125,14 @@ export function endpoint(path) {
     )
       return res.writeHead(405).end();
     const scope = req.headers.cookie?.match(
-      /(?:^|; *)mdln_box=([a-f0-9]{48})(?:;|$)/,
+      /(?:^|; *)mdln_toman_box=([a-f0-9]{48})(?:;|$)/,
     )?.[1];
     if (!scope && action !== "state") return res.writeHead(409).end();
     const key = scope || randomBytes(24).toString("hex");
     if (!scope)
       res.setHeader(
         "Set-Cookie",
-        "mdln_box=" +
+        "mdln_toman_box=" +
           key +
           "; Path=/; SameSite=Strict; HttpOnly; Max-Age=86400; Secure",
       );
