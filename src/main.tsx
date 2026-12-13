@@ -1,3 +1,4 @@
+import { AccountRead } from "./AccountRead";
 import { fixture, offers } from "./fixtures";
 import { discount, flatten, subscription } from "./commerce";
 import { initialize, sandbox, warn } from "./session";
@@ -1097,6 +1098,8 @@ createRoot(document.getElementById("root")!).render(
       <h1>MDLN</h1>
       <p>اتصال امن به میدلاین هنوز فعال نشده است.</p>
     </main>
+  ) : __STAGING__ && location.pathname === "/account" ? (
+    <AccountRead />
   ) : (
     <Entry />
   ),

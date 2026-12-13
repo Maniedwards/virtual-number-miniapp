@@ -1,3 +1,4 @@
+import { accountRoute } from "./fixture-read.mjs";
 import { endpoint } from "./sandbox.mjs";
 import { createServer } from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -50,6 +51,7 @@ createServer(async (req, res) => {
     /(?:^|; *)mdln_stage=([a-f0-9]+)/,
   )?.[1];
   const allowed = sessions.get(token) > Date.now();
+  if (path === "/fixture/account") return accountRoute(req, res);
   if (path.startsWith("/sandbox/"))
     return sandbox(req, res, path.slice(9), allowed);
   if (req.method === "POST" && path === "/admin") {
@@ -88,7 +90,9 @@ createServer(async (req, res) => {
   if (path.startsWith("/assets/Admin-") && !allowed)
     return res.writeHead(403).end();
   const file = files.get(
-    path === "/" || path === "/admin" ? "/index.html" : path,
+    path === "/account" || path === "/" || path === "/admin"
+      ? "/index.html"
+      : path,
   );
   if (!file) return res.writeHead(404).end();
   if (path.startsWith("/assets/") && !path.startsWith("/assets/Admin-"))
@@ -98,6 +102,12 @@ createServer(async (req, res) => {
   res
     .writeHead(200, { "Content-Type": file.type, Vary: "Accept-Encoding" })
     .end(gzip ? file.zip : file.raw);
-}).listen(3000, "0.0.0.0", () =>
-  console.log("MDLN sandbox 3000 · private code file " + dir + "/admin-code"),
+}).listen(Number(process.env.PREVIEW_PORT || 3000), "0.0.0.0", () =>
+  console.log(
+    "MDLN sandbox " +
+      (process.env.PREVIEW_PORT || 3000) +
+      " · private code file " +
+      dir +
+      "/admin-code",
+  ),
 );

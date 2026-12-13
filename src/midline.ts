@@ -51,3 +51,32 @@ export async function nextRate(
     throw Error("rate");
   return { rate, updated: now };
 }
+
+// Verified, normalized read model. No raw database status or expiry inference.
+export type AccountView = {
+  displayName: Account["displayName"];
+  wallet: null | {
+    balance: string;
+    transactions: Pick<Transaction, "at" | "reference" | "deltaIRR">[];
+  };
+  orders: {
+    reference: string;
+    title: string;
+    amount: string;
+    status: string;
+    at: number;
+  }[];
+  subscriptions: { title: string; endsAt: number }[];
+};
+export type OwnedSnapshot = {
+  account: Account;
+  wallet: null | {
+    unit: unknown;
+    balance: string;
+    owner: string;
+    transactions: (Transaction & { owner: string; unit: unknown })[];
+  };
+  orders: (AccountView["orders"][number] & { owner: string; unit: unknown })[];
+  subscriptions: (AccountView["subscriptions"][number] & { owner: string })[];
+};
+export type ReadSource = (verifiedKey: string) => Promise<OwnedSnapshot | null>;
