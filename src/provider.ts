@@ -16,7 +16,7 @@ export const countries = [
   "کانادا",
   "هلند",
 ];
-export const products = names.flatMap((name, i) =>
+const numbers = names.flatMap((name, i) =>
   countries.map((country, j) => ({
     id: "s" + i + "/c" + j,
     name,
@@ -30,7 +30,27 @@ export const products = names.flatMap((name, i) =>
     duration: "۳۰ دقیقه",
   })),
 );
+const demos = [
+  ["ai/chat", "دستیار گفتگو", "1.20"],
+  ["ai/image", "استودیو تصویر", "2.50"],
+  ["ai/video", "ساخت ویدیو", "3.20"],
+  ["digital/cloud", "فضای ابری", "0.75"],
+  ["digital/editor", "ویرایشگر حرفه‌ای", "1.15"],
+  ["digital/design", "ابزار طراحی", "1.90"],
+];
+export const products = numbers.concat(demos.map(([id, name], index) => ({
+  id, name, i: id.startsWith("ai/") ? 6 : 7, j: index,
+  country: "اشتراک ۳۰ روزه", prefix: "", flag: "", stock: 10,
+  popularity: 0, duration: "۳۰ روز",
+})));
+export function discounted(price: string, coupon: string) {
+  const code = coupon.trim().toUpperCase();
+  if (!code) return price;
+  if (code !== "MDLN10") throw Error("کد تخفیف معتبر نیست");
+  return String(BigInt(price) - BigInt(price) / 10n);
+}
 export function cost(p: (typeof products)[number]) {
+  if (p.i >= 6) return demos[p.j][2];
   return "0." + String([3680, 2613, 2080, 3240, 4210, 3920][p.j] + p.i * 240);
 }
 export type Order = {
@@ -48,6 +68,7 @@ export interface Provider {
     price: string,
     rate: string,
     expires: number,
+    coupon?: string,
   ): Promise<Order>;
 }
 export function settings(): Settings {
@@ -69,7 +90,7 @@ export const mock: Provider = {
   async catalog() {
     return sandboxCatalog();
   },
-  async reserve(id, price, rate, expires) {
+  async reserve(id, price, rate, expires, coupon = "") {
     const p = sandboxCatalog().find((p) => p.id === id);
     if (
       !p?.stock ||
@@ -82,7 +103,7 @@ export const mock: Provider = {
       id: crypto.randomUUID(),
       time: Date.now(),
       product: id,
-      amount: price,
+      amount: discounted(price, coupon),
       rate,
       status: "فعال",
     };
