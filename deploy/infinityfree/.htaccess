@@ -1,0 +1,6 @@
+DirectoryIndex index.html
+RewriteEngine On
+# Existing assets are served directly. Unknown asset URLs keep their 404.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(store|account|wallet|orders)/?$ index.html [L]

@@ -826,3 +826,19 @@ header > div {
     font-size: 15px;
   }
 }
+nav a {
+  display: flex;
+  flex: 1;
+  min-height: 52px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg);
+  font-size: 11px;
+  text-decoration: none;
+}
+nav a[aria-current="page"] {
+  color: var(--accent);
+  border-radius: 22px;
+  background: var(--wash);
+}
