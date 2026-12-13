@@ -1,3 +1,5 @@
+[فاز ۹ · گزارش فارسی](docs/phase9.md) · [پیش‌نمایش](docs/deployment.md) · [تصاویر](docs/screens/phase9/) · [سازگاری با MidLine](docs/midline-compatibility.md)
+
 [پیش‌نمایش محافظت‌شده فاز ۸ و گزارش آزمون‌ها](docs/phase8.md) · `npm run staging`
 
 # virtual-number-miniapp
