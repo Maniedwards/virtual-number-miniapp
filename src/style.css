@@ -826,19 +826,59 @@ header > div {
     font-size: 15px;
   }
 }
-nav a {
+.production-app {
+  --nav-button-height: 56px;
+  --nav-padding: 8px;
+  --nav-border: 1px;
+  --nav-offset: 12px;
+  --nav-height: calc(
+    var(--nav-button-height) + 2 * (var(--nav-padding) + var(--nav-border))
+  );
+  --nav-safe-bottom: max(
+    env(safe-area-inset-bottom, 0px),
+    var(--tg-safe-area-inset-bottom, 0px)
+  );
+  padding-block-end: calc(
+    var(--nav-height) + var(--nav-offset) + var(--nav-safe-bottom) + 24px
+  );
+}
+.production-nav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: var(--nav-height);
+  bottom: calc(var(--nav-offset) + var(--nav-safe-bottom));
+  padding: var(--nav-padding);
+  border-width: var(--nav-border);
+}
+.production-nav a {
   display: flex;
-  flex: 1;
-  min-height: 52px;
-  flex-direction: column;
+  height: var(--nav-button-height);
+  min-width: 0;
   align-items: center;
   justify-content: center;
+  flex-direction: column;
+  gap: 3px;
   color: var(--fg);
   font-size: 11px;
+  line-height: 1.3;
+  text-align: center;
   text-decoration: none;
 }
-nav a[aria-current="page"] {
+.production-nav a svg {
+  width: 22px;
+  height: 22px;
+}
+.production-nav a[aria-current="page"] {
   color: var(--accent);
   border-radius: 22px;
   background: var(--wash);
+  font-weight: 700;
+}
+.product-card .product-price {
+  display: block;
+  margin-block-start: 12px;
+  color: var(--fg);
+  font-size: 18px;
+  font-weight: 700;
+  text-align: end;
 }

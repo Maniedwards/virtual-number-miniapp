@@ -55,7 +55,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server, sync_playwright()
                             {"reference": "W-123", "at": 1796000000000, "deltaToman": "-17000"}]},
                         "orders": [{"reference": "O-123", "at": 1796000000000, "title": "سفارش نمونه",
                                     "status": "ثبت شده", "amount": "17000"}], "subscriptions": []},
-            "products": [{"id": "p1", "title": "محصول نمونه", "description": "شرح", "price": "25000"}],
+            "products": [
+                {"id": f"p{i}", "title": f"محصول نمونه {i}", "description": "شرح محصول",
+                 "price": "25000" if i == 1 else "60000"} for i in range(1, 5)
+            ],
         })
     page.route(ENDPOINT, api)
     for path, phrase in [("", "۸۳٬۰۰۰ تومان"), ("store", "۲۵٬۰۰۰ تومان"),
@@ -69,6 +72,24 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server, sync_playwright()
     page.go_back()
     expect(page.get_by_text("O-123", exact=False)).to_be_visible()
     assert len(sent) == 5
+    page.get_by_role("link", name="خانه").click()
+    for width, safe_area in [(320, 0), (360, 34), (430, 34)]:
+        page.set_viewport_size({"width": width, "height": 520})
+        page.evaluate("""inset => document.documentElement.style.setProperty(
+            '--tg-safe-area-inset-bottom', inset + 'px')""", safe_area)
+        page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+        card = page.locator(".product-card").last
+        box = card.bounding_box()
+        nav = page.get_by_role("navigation").bounding_box()
+        assert box["y"] >= 0 and box["y"] + box["height"] <= nav["y"] - 16
+        assert abs(520 - nav["y"] - nav["height"] - 12 - safe_area) < 1
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+        expect(page.get_by_role("link", name="خانه")).to_have_attribute("aria-current", "page")
+        expect(card.locator(".product-price")).to_have_css("font-size", "18px")
+        buttons = page.get_by_role("navigation").get_by_role("link").all()
+        sizes = [button.bounding_box() for button in buttons]
+        assert len(sizes) == 5 and max(b["width"] for b in sizes) - min(b["width"] for b in sizes) < 1
+        assert all(b["height"] == 56 for b in sizes)
     assert page.request.get(origin + BASE + "assets/missing.js").status == 404
     page.unroute(ENDPOINT, api)
     page.route(ENDPOINT, lambda route: route.fulfill(status=401, headers={"Access-Control-Allow-Origin": origin}))

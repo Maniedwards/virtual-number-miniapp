@@ -118,7 +118,7 @@ function App() {
   const account = data?.account;
   const wallet = account?.wallet;
   return (
-    <main>
+    <main className="production-app">
       <header>
         <span className="brand">MDLN</span>
         <h1>{active.title}</h1>
@@ -180,10 +180,10 @@ function App() {
               {data.products
                 ?.slice(0, active.path === "" ? 4 : undefined)
                 .map((p) => (
-                  <article className="panel" key={p.id}>
+                  <article className="panel product-card" key={p.id}>
                     <h2>{p.title}</h2>
                     <p>{p.description}</p>
-                    <bdi>{money(p.price)}</bdi>
+                    <bdi className="product-price">{money(p.price)}</bdi>
                   </article>
                 ))}
             </>
@@ -210,7 +210,7 @@ function App() {
           )}
         </>
       )}
-      <nav aria-label="بخش‌های برنامه">
+      <nav className="production-nav" aria-label="بخش‌های برنامه">
         {sections.map(({ path, title, icon: Icon }) => (
           <a
             key={path}
