@@ -1,3 +1,5 @@
+[آخرین وضعیت فاز ۸](phase8.md)
+
 # گزارش نسخه آزمایشی
 شاخه feature/mdln-miniapp-v1 از feature/mdln-pricing ساخته شده است. ماشین‌حساب قبلی حفظ شد.
 

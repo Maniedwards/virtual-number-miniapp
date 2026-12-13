@@ -1,3 +1,5 @@
+[پیش‌نمایش محافظت‌شده فاز ۸ و گزارش آزمون‌ها](docs/phase8.md) · `npm run staging`
+
 # virtual-number-miniapp
 My bot programing for virtual number shoping
 

@@ -3,6 +3,14 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 const db = new PGlite();
 await db.exec(readFileSync("supabase/review/001_mdln.sql", "utf8"));
+await db.exec(readFileSync("supabase/review/002_catalog.sql", "utf8"));
+await db.exec(
+  "insert into mdln.catalog_map values ('sample','local','1','sample','US')",
+);
+assert.equal(
+  (await db.query("select enabled from mdln.catalog_map")).rows[0].enabled,
+  false,
+);
 const id = (n) => "'00000000-0000-0000-0000-00000000000" + n + "'";
 const a = id(1),
   q = id(2);
