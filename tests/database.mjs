@@ -1,18 +1,31 @@
-import {PGlite} from '@electric-sql/pglite'
-import {readFileSync} from 'node:fs'
-import assert from 'node:assert/strict'
-const db=new PGlite()
-await db.exec(readFileSync('supabase/review/001_mdln.sql','utf8'))
-const id=n=>"'00000000-0000-0000-0000-00000000000"+n+"'"
-const a=id(1),q=id(2)
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const db = new PGlite();
+await db.exec(readFileSync("supabase/review/001_mdln.sql", "utf8"));
+const id = (n) => "'00000000-0000-0000-0000-00000000000" + n + "'";
+const a = id(1),
+  q = id(2);
 await db.exec(`insert into mdln.profiles(id) values(${a});
 insert into mdln.wallets(owner_id) values(${a});
 select mdln.post(${id(3)},${a},100,'test');
 insert into mdln.rates(irr,source) values(1500000,'test');
 insert into mdln.quotes values(${q},${a},'test',1,40,now()+interval '1 hour');
-select mdln.reserve(${q},${a});select mdln.reserve(${q},${a});`)
-await assert.rejects(db.exec(`select mdln.post(${id(4)},${a},-61,'test')`),/check constraint/)
-await assert.rejects(db.exec(`select mdln.post(${id(3)},${a},90,'test')`),/mismatch/)
-assert.equal((await db.query('select balance from mdln.wallets')).rows[0].balance,60)
-assert.equal((await db.query('select count(*) n from mdln.ledger')).rows[0].n,2)
-await db.close()
+select mdln.reserve(${q},${a});select mdln.reserve(${q},${a});`);
+await assert.rejects(
+  db.exec(`select mdln.post(${id(4)},${a},-61,'test')`),
+  /check constraint/,
+);
+await assert.rejects(
+  db.exec(`select mdln.post(${id(3)},${a},90,'test')`),
+  /mismatch/,
+);
+assert.equal(
+  (await db.query("select balance from mdln.wallets")).rows[0].balance,
+  60,
+);
+assert.equal(
+  (await db.query("select count(*) n from mdln.ledger")).rows[0].n,
+  2,
+);
+await db.close();

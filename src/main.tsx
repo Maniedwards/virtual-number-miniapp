@@ -1,84 +1,699 @@
-import {lazy,Suspense,useState,useEffect} from 'react'
-import {createRoot} from 'react-dom/client'
-import {House,ShoppingBag,ClipboardList,Wallet,UserRound,Moon,Sun,Headset,Eye,EyeOff,Plus,List,ChevronLeft,Smartphone,Flag,Globe,Heart,Search,X,Check,ArrowRight} from 'lucide-react'
-import {motion,MotionConfig} from 'motion/react'
-import '@fontsource-variable/vazirmatn'
-import './style.css'
-import {mock,names,products,type Order} from './provider'
-import {money,fa,date,useSaved} from './ui'
-const admin=location.pathname==='/admin'
-const Admin=lazy(()=>import('./Admin'))
-type Telegram={ready():void;expand():void;colorScheme:string;viewportStableHeight:number;safeAreaInset?:{top:number;bottom:number};onEvent(k:string,f:()=>void):void;initDataUnsafe:{start_param?:string,user?:{first_name:string,last_name?:string,username?:string,photo_url?:string}};BackButton:{show():void;hide():void;onClick(f:()=>void):void;offClick(f:()=>void):void};HapticFeedback?:{selectionChanged():void}}
-const tg=(window as Window & {Telegram?:{WebApp:Telegram}}).Telegram?.WebApp
-const user=tg?.initDataUnsafe.user
-const nav=['خانه','فروشگاه','سفارش‌ها','کیف پول','حساب من']
-const icons=[House,ShoppingBag,ClipboardList,Wallet,UserRound]
-const themes=['روشن','تاریک','هماهنگ با تلگرام']
-const statuses=['همه سفارش‌ها','فعال','تکمیل‌شده','لغوشده','بازگشت وجه']
-const support='پشتیبانی'
-const policies:Record<string,string>={[support]:'برای پیگیری، شناسه سفارش را به پشتیبانی @mdln_ai ارسال کنید. اطلاعات بانکی نفرستید.','حریم خصوصی':'داده‌های این نسخه فقط در مرورگر شما ذخیره می‌شوند. با پاک کردن داده‌های سایت حذف می‌شوند.','شرایط استفاده':'این محیط تنها برای آزمایش است. شماره واقعی صادر نمی‌شود. فقط استفاده قانونی و مجاز است.','پرسش‌های متداول':'چرا شماره دریافت نکردم؟ سفارش آزمایشی است و به تأمین‌کننده فرستاده نمی‌شود.','افزایش موجودی':'پرداخت با ستاره‌های تلگرام هنوز فعال نیست. انتقال بانکی و TON غیرفعال‌اند.'}
-function Logo({i}:{i:number}){return i===5?<Globe size={38}/>:<img className={'logo l'+i} alt="" src={'/'+['Telegram','Whatsapp','Gmail','Instagram','Openai'][i]+'.svg'}/>}
-type Item=Awaited<ReturnType<typeof mock.catalog>>[number]
-function App(){
- const [theme,setTheme]=useSaved('theme',2)
- const [scheme,sync]=useState(tg?.colorScheme)
- const dark=theme===1||theme===2&&scheme==='dark'
- const toggle=<button aria-label="تغییر تم" onClick={()=>setTheme(dark?0:1)}>{dark?<Sun/>:<Moon/>}</button>
- const [page,jump]=useState(Math.max(0,['home','store','orders','wallet','profile'].indexOf(tg?.initDataUnsafe.start_param||location.hash.slice(1))))
- const [sheet,show]=useState('')
- const [items,set]=useState<Item[]>([]),[error,fail]=useState('')
- const [service,select]=useState(0),[query,search]=useState(''),[sort,orderBy]=useState(0)
- const [hidden,hide]=useSaved('hidden',false),[favorites,save]=useSaved<string[]>('favorites',[]),[recent,view]=useSaved<string[]>('recent',[])
- const [orders,record]=useSaved<Order[]>('orders',[]),[notify,toggleNotify]=useSaved('notify',false)
- const [tab,filter]=useState(0),[fav,only]=useState(false)
- const [min,amount]=useState(''),[since,from]=useState('')
- const [chosen,pick]=useState<Item>(),[expires,expire]=useState(0),[detail,inspect]=useState<Order>()
- const [balanceVisible,setVisible]=useState(false)
- const balance=orders.reduce((v,o)=>v-BigInt(o.amount),1500000n)
- const load=()=>mock.catalog().then(set).catch(()=>fail('خطا در دریافت فهرست'))
- useEffect(()=>{document.documentElement.classList.toggle('dark',dark)},[dark])
- useEffect(()=>{void load()
- const viewport=()=>{if(tg){document.documentElement.style.setProperty('--top',(tg.safeAreaInset?.top||0)+'px');document.documentElement.style.setProperty('--bottom',(tg.safeAreaInset?.bottom||0)+'px');sync(tg.colorScheme)}}
- tg?.ready();tg?.expand();viewport();tg?.onEvent('themeChanged',viewport);tg?.onEvent('viewportChanged',viewport)
- },[])
- function go(p:number){jump(p);show('');only(false);search('');filter(0);window.scrollTo(0,0)}
- function back(){if(sheet)show('');else go(0)}
- useEffect(()=>{const b=tg?.BackButton;if(!b)return
- if(sheet||page)b.show();else b.hide()
- b.onClick(back);return ()=>b.offClick(back)},[sheet,page])
- useEffect(()=>{document.body.style.overflow=sheet?'hidden':'';const f=(e:KeyboardEvent)=>{if(e.key==='Escape')show('')};window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f)},[sheet])
- if(admin)return <Suspense fallback={<div className="loading"/>}><Admin toggle={toggle}/></Suspense>
- if(import.meta.env.PROD && import.meta.env.VITE_SANDBOX!=='true')return <main>اتصال امن به میدلاین هنوز فعال نشده است.</main>
- const avatar=user?.photo_url?<img className="avatar" src={user.photo_url}/>:<b className="avatar">M</b>
- const name=user?.first_name||'مانی'
- const wallet=<><article className="hero" onPointerMove={e=>{const box=e.currentTarget.getBoundingClientRect();e.currentTarget.style.transform='perspective(700px) rotateY('+6*((e.clientX-box.left)/box.width-.5)+'deg)'}} onPointerLeave={e=>e.currentTarget.style.transform=''}>
- <div className="art"/><div className="line"><Wallet size={20}/>موجودی کیف پول<button aria-label="نمایش یا پنهان کردن" onClick={()=>hide(!hidden)}>{hidden?<EyeOff size={18}/>:<Eye size={18}/>}</button></div>
- <strong>{hidden?'••••••':fa(balance)} <small>ریال</small></strong><small>{name} · MDLN ۰۰۱</small></article>
- <div className="actions"><button className="primary" onClick={()=>show('افزایش موجودی')}><Plus/>افزایش موجودی</button><button onClick={()=>{go(3);requestAnimationFrame(()=>document.querySelector('#history')?.scrollIntoView())}}><List/>تراکنش‌ها</button></div></>
- const grid=<div className="grid">{names.map((n,i)=><button key={n} className={page===1&&service===i&&!fav?'active':''} onClick={()=>{select(i);go(1)}}><Logo i={i}/>{n}</button>)}</div>
- function openOrder(o:Order){inspect(o);show('جزئیات سفارش')}
- const rows=(list:Order[])=>list.length?list.map(o=>{const p=products.find(p=>p.id===o.product)!;return <button className="row" key={o.id} onClick={()=>openOrder(o)}><Logo i={p.i}/><span>{p.name} · {p.country}<small>{date(o.time)} · {o.id.slice(0,6)}</small></span><span>{money(o.amount)}<small>{o.status}</small></span><ChevronLeft/></button>}):<p>هنوز موردی ثبت نشده است.</p>
- const countries=(list:Item[])=>list.length?list.map(p=><section className="row" key={p.id}><button className="country" onClick={()=>{pick(p);fail('');expire(Date.now()+120000);setVisible(false);view([p.id,...recent.filter(x=>x!==p.id)].slice(0,3));show('بررسی خرید')}}><span className="flag">{p.flag}</span><span>{p.country}<small>{p.name} · <bdi>+{fa(p.prefix)}</bdi> · {p.stock?fa(p.stock)+' عدد':'ناموجود'}</small></span><b>{money(p.price)}</b></button><button aria-label="علاقه‌مندی" onClick={()=>save(favorites.includes(p.id)?favorites.filter(x=>x!==p.id):[p.id,...favorites])}><Heart size={18} fill={favorites.includes(p.id)?'currentColor':'none'}/></button><ChevronLeft size={16}/></section>):<p>موردی پیدا نشد.</p>
- const list=items.filter(p=>(fav?favorites.includes(p.id):query||service===p.i)&&(p.name+p.country+'+'+p.prefix).toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>[Number(a.price)-Number(b.price),Number(b.price)-Number(a.price),b.popularity-a.popularity,b.stock-a.stock][sort])
- return <main onClick={e=>{if((e.target as Element).closest('button'))tg?.HapticFeedback?.selectionChanged()}}>
- <header>{page?<button aria-label="بازگشت" onClick={back}><ArrowRight/></button>:avatar}<div>{page?<h1>{nav[page]}</h1>:<>سلام، {name} عزیز<small>خوش اومدی</small></>}</div><b className="brand">MDLN</b><button aria-label={support} onClick={()=>show(support)}><Headset/></button>{toggle}</header>
- <div className="demo">نسخه آزمایشی · داده‌ها و خریدها شبیه‌سازی شده‌اند</div>
- <motion.div key={page} initial={{opacity:0,x:-10}} animate={{opacity:1,x:0}} transition={{duration:.2}}>
- {page===0&&<>{wallet}<h2><Smartphone/>شماره مجازی<i/><button onClick={()=>go(1)}>مشاهده همه <ChevronLeft size={16}/></button></h2>{grid}
- <h2><Flag/>کشورها <i/>{names[service]}</h2>{items.length?countries(items.filter(p=>p.i===service).slice(0,3)):error||<div className="loading"/>}
- {!!orders.length&&<><h2>سفارش‌های اخیر</h2>{rows(orders.slice(0,2))}</>}{!!favorites.length&&<><h2>علاقه‌مندی‌ها</h2>{countries(items.filter(p=>favorites.includes(p.id)))}</>}{!!recent.length&&<><h2>بازدیدهای اخیر</h2>{countries(items.filter(p=>recent.includes(p.id)))}</>}</>}
- {page===1&&<><label className="line"><Search/><input placeholder="جستجوی کشور، کد یا سرویس" value={query} onChange={e=>search(e.target.value)}/><button aria-label="فقط علاقه‌مندی‌ها" className={fav?'active':''} onClick={()=>only(!fav)}><Heart/></button></label><h2>برای کدام سرویس؟</h2>{grid}<h2>نوع شماره<i/><small>اجاره آزمایشی · ۳۰ دقیقه</small></h2><h2>کشورها<i/><select value={sort} onChange={e=>orderBy(+e.target.value)}>{['ارزان‌ترین','گران‌ترین','محبوب‌ترین','بیشترین موجودی'].map((v,i)=><option key={v} value={i}>{v}</option>)}</select></h2>{error&&!items.length?error:countries(list)}</>}
- {page===2&&<><div className="tabs">{statuses.map((s,i)=><button key={s} className={tab===i?'active':''} onClick={()=>filter(i)}>{s}</button>)}</div>{rows(orders.filter(o=>!tab||o.status===statuses[tab]))}</>}
- {page===3&&<>{wallet}<h2 id="history">تراکنش‌ها</h2><div className="actions"><label>از تاریخ<input type="date" value={since} onChange={e=>from(e.target.value)}/></label><label>حداقل مبلغ (ریال)<input type="number" min="0" value={min} onChange={e=>amount(e.target.value)}/></label></div>{rows(orders.filter(o=>Number(o.amount)>=+min&&(!since||o.time>=Date.parse(since))))}<h2>در انتظار پرداخت و بازگشت وجه</h2><p>موردی ثبت نشده است.</p></>}
- {page===4&&<><section className="panel">{avatar}<h2>{name} {user?.last_name}</h2>{user?.username&&<bdi>@{user.username}</bdi>}<p>حساب آزمایشی ۰۰۱ · {fa(orders.length)} سفارش</p>{!hidden&&money(balance)}</section><h2>ظاهر</h2><div className="tabs">{themes.map((v,i)=><button key={v} className={theme===i?'active':''} onClick={()=>setTheme(i)}>{v}</button>)}</div><button className="row" onClick={()=>toggleNotify(!notify)}>اعلان محلی {notify?'روشن':'خاموش'}</button><button className="row" onClick={()=>{go(1);only(true)}}>علاقه‌مندی‌ها<Heart/></button>{Object.keys(policies).slice(0,4).map(v=><button className="row" key={v} onClick={()=>show(v)}>{v}<ChevronLeft/></button>)}<p>MDLN · v1.0</p></>}
- </motion.div>
- <nav>{nav.map((n,i)=>{const Icon=icons[i];return <button key={n} aria-current={page===i?'page':undefined} onClick={()=>go(i)}>{page===i&&<motion.i layoutId="pill"/>}<Icon/>{n}</button>})}</nav>
- {sheet&&<div className="shade" onClick={()=>show('')}><motion.section role="dialog" aria-label={sheet} className="sheet" initial={{y:260}} animate={{y:0}} drag="y" dragConstraints={{top:0,bottom:0}} onDragEnd={(_,v)=>{if(v.offset.y>80)show('')}} onClick={e=>e.stopPropagation()}>
- <header><h2>{sheet}</h2><button autoFocus aria-label="بستن" onClick={()=>show('')}><X/></button></header>
- {policies[sheet]}{sheet===support&&<a href="https://t.me/mdln_ai">ارتباط با ربات</a>}
- {sheet==='بررسی خرید'&&chosen&&<><h2><Logo i={chosen.i}/>{chosen.name} · {chosen.country}</h2><p>اجاره آزمایشی {chosen.duration} · بدون صدور شماره یا امکان لغو</p>قیمت نهایی <b>{money(chosen.price)}</b><p><button onClick={()=>setVisible(!balanceVisible)}>موجودی و مانده <Eye/></button>{(!hidden||balanceVisible)&&money(balance)+' ← '+money(balance-BigInt(chosen.price))}</p>
- {error||(!chosen.stock?'ناموجود':balance<BigInt(chosen.price)?'موجودی کافی نیست':<button className="primary" onClick={async e=>{e.currentTarget.disabled=true;try{const o=await mock.reserve(chosen.id,chosen.price,chosen.rate,expires);record([o,...orders]);openOrder(o)}catch{fail('قیمت یا زمان اعتبار تغییر کرد. دوباره انتخاب کنید.');void load()}}}>تأیید خرید آزمایشی</button>)}</>}
- {sheet==='جزئیات سفارش'&&detail&&<><h2><Check/>{products.find(p=>p.id===detail.product)?.name} · {products.find(p=>p.id===detail.product)?.country}</h2><bdi>{detail.id}</bdi><p>{date(detail.time)} · ثبت آزمایشی ← {detail.status}</p><b>{money(detail.amount)}</b><p>لغو غیرفعال · بازگشت وجه ثبت نشده</p><button onClick={()=>show(support)}>{support}</button></>}
- </motion.section></div>}</main>
+import { lazy, Suspense, useState, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  House,
+  ShoppingBag,
+  ClipboardList,
+  Wallet,
+  UserRound,
+  Moon,
+  Sun,
+  Headset,
+  Eye,
+  EyeOff,
+  Plus,
+  List,
+  ChevronLeft,
+  Smartphone,
+  Flag,
+  Globe,
+  Heart,
+  Search,
+  X,
+  Check,
+  ArrowRight,
+} from "lucide-react";
+import { motion, MotionConfig } from "motion/react";
+import "@fontsource-variable/vazirmatn";
+import "./style.css";
+import { mock, names, products, type Order } from "./provider";
+import { money, fa, date, useSaved } from "./ui";
+const admin = location.pathname === "/admin";
+const Admin = lazy(() => import("./Admin"));
+type Telegram = {
+  ready(): void;
+  expand(): void;
+  colorScheme: string;
+  viewportStableHeight: number;
+  safeAreaInset?: { top: number; bottom: number };
+  onEvent(k: string, f: () => void): void;
+  initDataUnsafe: {
+    start_param?: string;
+    user?: {
+      first_name: string;
+      last_name?: string;
+      username?: string;
+      photo_url?: string;
+    };
+  };
+  BackButton: {
+    show(): void;
+    hide(): void;
+    onClick(f: () => void): void;
+    offClick(f: () => void): void;
+  };
+  HapticFeedback?: { selectionChanged(): void };
+};
+const tg = (window as Window & { Telegram?: { WebApp: Telegram } }).Telegram
+  ?.WebApp;
+const user = tg?.initDataUnsafe.user;
+const nav = ["خانه", "فروشگاه", "سفارش‌ها", "کیف پول", "حساب من"];
+const icons = [House, ShoppingBag, ClipboardList, Wallet, UserRound];
+const themes = ["روشن", "تاریک", "هماهنگ با تلگرام"];
+const statuses = ["همه سفارش‌ها", "فعال", "تکمیل‌شده", "لغوشده", "بازگشت وجه"];
+const support = "پشتیبانی";
+const policies: Record<string, string> = {
+  [support]:
+    "برای پیگیری، شناسه سفارش را به پشتیبانی @mdln_ai ارسال کنید. اطلاعات بانکی نفرستید.",
+  "حریم خصوصی":
+    "داده‌های این نسخه فقط در مرورگر شما ذخیره می‌شوند. با پاک کردن داده‌های سایت حذف می‌شوند.",
+  "شرایط استفاده":
+    "این محیط تنها برای آزمایش است. شماره واقعی صادر نمی‌شود. فقط استفاده قانونی و مجاز است.",
+  "پرسش‌های متداول":
+    "چرا شماره دریافت نکردم؟ سفارش آزمایشی است و به تأمین‌کننده فرستاده نمی‌شود.",
+  "افزایش موجودی":
+    "پرداخت با ستاره‌های تلگرام هنوز فعال نیست. انتقال بانکی و TON غیرفعال‌اند.",
+};
+function Logo({ i }: { i: number }) {
+  return i === 5 ? (
+    <Globe size={38} />
+  ) : (
+    <img
+      className={"logo l" + i}
+      alt=""
+      src={
+        "/" +
+        ["Telegram", "Whatsapp", "Gmail", "Instagram", "Openai"][i] +
+        ".svg"
+      }
+    />
+  );
 }
-createRoot(document.getElementById('root')!).render(<MotionConfig reducedMotion="user"><App/></MotionConfig>)
+type Item = Awaited<ReturnType<typeof mock.catalog>>[number];
+function App() {
+  const [theme, setTheme] = useSaved("theme", 2);
+  const [scheme, sync] = useState(tg?.colorScheme);
+  const dark = theme === 1 || (theme === 2 && scheme === "dark");
+  const toggle = (
+    <button aria-label="تغییر تم" onClick={() => setTheme(dark ? 0 : 1)}>
+      {dark ? <Sun /> : <Moon />}
+    </button>
+  );
+  const [page, jump] = useState(
+    Math.max(
+      0,
+      ["home", "store", "orders", "wallet", "profile"].indexOf(
+        tg?.initDataUnsafe.start_param || location.hash.slice(1),
+      ),
+    ),
+  );
+  const [sheet, show] = useState("");
+  const [items, set] = useState<Item[]>([]),
+    [error, fail] = useState("");
+  const [service, select] = useState(0),
+    [query, search] = useState(""),
+    [sort, orderBy] = useState(0);
+  const [hidden, hide] = useSaved("hidden", false),
+    [favorites, save] = useSaved<string[]>("favorites", []),
+    [recent, view] = useSaved<string[]>("recent", []);
+  const [orders, record] = useSaved<Order[]>("orders", []),
+    [notify, toggleNotify] = useSaved("notify", false);
+  const [tab, filter] = useState(0),
+    [fav, only] = useState(false);
+  const [min, amount] = useState(""),
+    [since, from] = useState("");
+  const [chosen, pick] = useState<Item>(),
+    [expires, expire] = useState(0),
+    [detail, inspect] = useState<Order>();
+  const [announcement] = useSaved("announcement", "");
+  const [balanceVisible, setVisible] = useState(false);
+  const balance = orders.reduce((v, o) => v - BigInt(o.amount), 1500000n);
+  const load = () =>
+    mock
+      .catalog()
+      .then(set)
+      .catch(() => fail("خطا در دریافت فهرست"));
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
+  useEffect(() => {
+    if (!admin) void load();
+    const viewport = () => {
+      if (tg) {
+        document.documentElement.style.setProperty(
+          "--top",
+          (tg.safeAreaInset?.top || 0) + "px",
+        );
+        document.documentElement.style.setProperty(
+          "--bottom",
+          (tg.safeAreaInset?.bottom || 0) + "px",
+        );
+        sync(tg.colorScheme);
+      }
+    };
+    tg?.ready();
+    tg?.expand();
+    viewport();
+    tg?.onEvent("themeChanged", viewport);
+    tg?.onEvent("viewportChanged", viewport);
+  }, []);
+  function go(p: number) {
+    jump(p);
+    show("");
+    only(false);
+    search("");
+    filter(0);
+    window.scrollTo(0, 0);
+  }
+  function back() {
+    if (sheet) show("");
+    else go(0);
+  }
+  useEffect(() => {
+    const b = tg?.BackButton;
+    if (!b) return;
+    if (sheet || page) b.show();
+    else b.hide();
+    b.onClick(back);
+    return () => b.offClick(back);
+  }, [sheet, page]);
+  useEffect(() => {
+    document.body.style.overflow = sheet ? "hidden" : "";
+    const f = (e: KeyboardEvent) => {
+      if (e.key === "Escape") show("");
+    };
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  }, [sheet]);
+  if (admin)
+    return (
+      <Suspense fallback={<div className="loading" />}>
+        <Admin toggle={toggle} />
+      </Suspense>
+    );
+  if (import.meta.env.PROD && import.meta.env.VITE_SANDBOX !== "true")
+    return <main>اتصال امن به میدلاین هنوز فعال نشده است.</main>;
+  const avatar = user?.photo_url ? (
+    <img className="avatar" src={user.photo_url} />
+  ) : (
+    <b className="avatar">M</b>
+  );
+  const name = user?.first_name || "مانی";
+  const wallet = (
+    <>
+      <article
+        className="hero"
+        onPointerMove={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.transform =
+            "perspective(700px) rotateY(" +
+            6 * ((e.clientX - box.left) / box.width - 0.5) +
+            "deg)";
+        }}
+        onPointerLeave={(e) => (e.currentTarget.style.transform = "")}
+      >
+        <div className="art" />
+        <div className="line">
+          <Wallet size={20} />
+          موجودی کیف پول
+          <button
+            aria-label="نمایش یا پنهان کردن"
+            onClick={() => hide(!hidden)}
+          >
+            {hidden ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
+        <strong>
+          {hidden ? "••••••" : fa(balance)} <small>ریال</small>
+        </strong>
+        <small>{name} · MDLN ۰۰۱</small>
+      </article>
+      <div className="actions">
+        <button className="primary" onClick={() => show("افزایش موجودی")}>
+          <Plus />
+          افزایش موجودی
+        </button>
+        <button
+          onClick={() => {
+            go(3);
+            requestAnimationFrame(() =>
+              document.querySelector("#history")?.scrollIntoView(),
+            );
+          }}
+        >
+          <List />
+          تراکنش‌ها
+        </button>
+      </div>
+    </>
+  );
+  const grid = (
+    <div className="grid">
+      {names.map((n, i) => (
+        <button
+          key={n}
+          className={page === 1 && service === i && !fav ? "active" : ""}
+          onClick={() => {
+            select(i);
+            go(1);
+          }}
+        >
+          <Logo i={i} />
+          {n}
+        </button>
+      ))}
+    </div>
+  );
+  function openOrder(o: Order) {
+    inspect(o);
+    show("جزئیات سفارش");
+  }
+  const rows = (list: Order[]) =>
+    list.length ? (
+      list.map((o) => {
+        const p = products.find((p) => p.id === o.product)!;
+        return (
+          <button className="row" key={o.id} onClick={() => openOrder(o)}>
+            <Logo i={p.i} />
+            <span>
+              {p.name} · {p.country}
+              <small>
+                {date(o.time)} · {o.id.slice(0, 6)}
+              </small>
+            </span>
+            <span>
+              {money(o.amount)}
+              <small>{o.status}</small>
+            </span>
+            <ChevronLeft />
+          </button>
+        );
+      })
+    ) : (
+      <p>هنوز موردی ثبت نشده است.</p>
+    );
+  const countries = (list: Item[]) =>
+    list.length ? (
+      list.map((p) => (
+        <section className="row" key={p.id}>
+          <button
+            className="country"
+            onClick={() => {
+              pick(p);
+              fail("");
+              expire(Date.now() + 120000);
+              setVisible(false);
+              view([p.id, ...recent.filter((x) => x !== p.id)].slice(0, 3));
+              show("بررسی خرید");
+            }}
+          >
+            <span className="flag">{p.flag}</span>
+            <span>
+              {p.country}
+              <small>
+                {p.name} · <bdi>+{fa(p.prefix)}</bdi> ·{" "}
+                {p.stock ? fa(p.stock) + " عدد" : "ناموجود"}
+              </small>
+            </span>
+            <b>{money(p.price)}</b>
+          </button>
+          <button
+            aria-label="علاقه‌مندی"
+            onClick={() =>
+              save(
+                favorites.includes(p.id)
+                  ? favorites.filter((x) => x !== p.id)
+                  : [p.id, ...favorites],
+              )
+            }
+          >
+            <Heart
+              size={18}
+              fill={favorites.includes(p.id) ? "currentColor" : "none"}
+            />
+          </button>
+          <ChevronLeft size={16} />
+        </section>
+      ))
+    ) : (
+      <p>موردی پیدا نشد.</p>
+    );
+  const list = items
+    .filter(
+      (p) =>
+        (fav ? favorites.includes(p.id) : query || service === p.i) &&
+        (p.name + p.country + "+" + p.prefix)
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
+    )
+    .sort(
+      (a, b) =>
+        [
+          Number(a.price) - Number(b.price),
+          Number(b.price) - Number(a.price),
+          b.popularity - a.popularity,
+          b.stock - a.stock,
+        ][sort],
+    );
+  return (
+    <main
+      onClick={(e) => {
+        if ((e.target as Element).closest("button"))
+          tg?.HapticFeedback?.selectionChanged();
+      }}
+    >
+      <header>
+        {page ? (
+          <button aria-label="بازگشت" onClick={back}>
+            <ArrowRight />
+          </button>
+        ) : (
+          avatar
+        )}
+        <div>
+          {page ? (
+            <h1>{nav[page]}</h1>
+          ) : (
+            <>
+              سلام، {name} عزیز<small>خوش اومدی</small>
+            </>
+          )}
+        </div>
+        <b className="brand">MDLN</b>
+        <button aria-label={support} onClick={() => show(support)}>
+          <Headset />
+        </button>
+        {toggle}
+      </header>
+      <div className="demo">
+        نسخه آزمایشی · داده‌ها و خریدها شبیه‌سازی شده‌اند
+      </div>
+      <motion.div
+        key={page}
+        initial={{ opacity: 0, x: -10 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.2 }}
+      >
+        {page === 0 && (
+          <>
+            {wallet}
+            {announcement && (
+              <section className="panel">{announcement}</section>
+            )}
+            <h2>
+              <Smartphone />
+              شماره مجازی
+              <i />
+              <button onClick={() => go(1)}>
+                مشاهده همه <ChevronLeft size={16} />
+              </button>
+            </h2>
+            {grid}
+            <h2>
+              <Flag />
+              کشورها <i />
+              {names[service]}
+            </h2>
+            {items.length
+              ? countries(items.filter((p) => p.i === service).slice(0, 3))
+              : error || <div className="loading" />}
+            {!!orders.length && (
+              <>
+                <h2>سفارش‌های اخیر</h2>
+                {rows(orders.slice(0, 2))}
+              </>
+            )}
+            {!!favorites.length && (
+              <>
+                <h2>علاقه‌مندی‌ها</h2>
+                {countries(items.filter((p) => favorites.includes(p.id)))}
+              </>
+            )}
+            {!!recent.length && (
+              <>
+                <h2>بازدیدهای اخیر</h2>
+                {countries(items.filter((p) => recent.includes(p.id)))}
+              </>
+            )}
+          </>
+        )}
+        {page === 1 && (
+          <>
+            <label className="line">
+              <Search />
+              <input
+                placeholder="جستجوی کشور، کد یا سرویس"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+              <button
+                aria-label="فقط علاقه‌مندی‌ها"
+                className={fav ? "active" : ""}
+                onClick={() => only(!fav)}
+              >
+                <Heart />
+              </button>
+            </label>
+            <h2>برای کدام سرویس؟</h2>
+            {grid}
+            <h2>
+              نوع شماره
+              <i />
+              <small>اجاره آزمایشی · ۳۰ دقیقه</small>
+            </h2>
+            <h2>
+              کشورها
+              <i />
+              <select value={sort} onChange={(e) => orderBy(+e.target.value)}>
+                {[
+                  "ارزان‌ترین",
+                  "گران‌ترین",
+                  "محبوب‌ترین",
+                  "بیشترین موجودی",
+                ].map((v, i) => (
+                  <option key={v} value={i}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </h2>
+            {error && !items.length ? error : countries(list)}
+          </>
+        )}
+        {page === 2 && (
+          <>
+            <div className="tabs">
+              {statuses.map((s, i) => (
+                <button
+                  key={s}
+                  className={tab === i ? "active" : ""}
+                  onClick={() => filter(i)}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+            {rows(orders.filter((o) => !tab || o.status === statuses[tab]))}
+          </>
+        )}
+        {page === 3 && (
+          <>
+            {wallet}
+            <h2 id="history">تراکنش‌ها</h2>
+            <div className="actions">
+              <label>
+                از تاریخ
+                <input
+                  type="date"
+                  value={since}
+                  onChange={(e) => from(e.target.value)}
+                />
+              </label>
+              <label>
+                حداقل مبلغ (ریال)
+                <input
+                  type="number"
+                  min="0"
+                  value={min}
+                  onChange={(e) => amount(e.target.value)}
+                />
+              </label>
+            </div>
+            {rows(
+              orders.filter(
+                (o) =>
+                  Number(o.amount) >= +min &&
+                  (!since || o.time >= Date.parse(since)),
+              ),
+            )}
+            <h2>در انتظار پرداخت و بازگشت وجه</h2>
+            <p>موردی ثبت نشده است.</p>
+          </>
+        )}
+        {page === 4 && (
+          <>
+            <section className="panel">
+              {avatar}
+              <h2>
+                {name} {user?.last_name}
+              </h2>
+              {user?.username && <bdi>@{user.username}</bdi>}
+              <p>حساب آزمایشی ۰۰۱ · {fa(orders.length)} سفارش</p>
+              {!hidden && money(balance)}
+            </section>
+            <h2>ظاهر</h2>
+            <div className="tabs">
+              {themes.map((v, i) => (
+                <button
+                  key={v}
+                  className={theme === i ? "active" : ""}
+                  onClick={() => setTheme(i)}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            <button className="row" onClick={() => toggleNotify(!notify)}>
+              اعلان محلی {notify ? "روشن" : "خاموش"}
+            </button>
+            <button
+              className="row"
+              onClick={() => {
+                go(1);
+                only(true);
+              }}
+            >
+              علاقه‌مندی‌ها
+              <Heart />
+            </button>
+            {Object.keys(policies)
+              .slice(0, 4)
+              .map((v) => (
+                <button className="row" key={v} onClick={() => show(v)}>
+                  {v}
+                  <ChevronLeft />
+                </button>
+              ))}
+            <p>MDLN · v1.0</p>
+          </>
+        )}
+      </motion.div>
+      <nav>
+        {nav.map((n, i) => {
+          const Icon = icons[i];
+          return (
+            <button
+              key={n}
+              aria-current={page === i ? "page" : undefined}
+              onClick={() => go(i)}
+            >
+              {page === i && <motion.i layoutId="pill" />}
+              <Icon />
+              {n}
+            </button>
+          );
+        })}
+      </nav>
+      {sheet && (
+        <div className="shade" onClick={() => show("")}>
+          <motion.section
+            role="dialog"
+            aria-label={sheet}
+            className="sheet"
+            initial={{ y: 260 }}
+            animate={{ y: 0 }}
+            drag="y"
+            dragConstraints={{ top: 0, bottom: 0 }}
+            onDragEnd={(_, v) => {
+              if (v.offset.y > 80) show("");
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header>
+              <h2>{sheet}</h2>
+              <button autoFocus aria-label="بستن" onClick={() => show("")}>
+                <X />
+              </button>
+            </header>
+            {policies[sheet]}
+            {sheet === support && (
+              <a href="https://t.me/mdln_ai">ارتباط با ربات</a>
+            )}
+            {sheet === "بررسی خرید" && chosen && (
+              <>
+                <h2>
+                  <Logo i={chosen.i} />
+                  {chosen.name} · {chosen.country}
+                </h2>
+                <p>
+                  اجاره آزمایشی {chosen.duration} · بدون صدور شماره یا امکان لغو
+                </p>
+                قیمت نهایی <b>{money(chosen.price)}</b>
+                <p>
+                  <button onClick={() => setVisible(!balanceVisible)}>
+                    موجودی و مانده <Eye />
+                  </button>
+                  {(!hidden || balanceVisible) &&
+                    money(balance) +
+                      " ← " +
+                      money(balance - BigInt(chosen.price))}
+                </p>
+                {error ||
+                  (!chosen.stock ? (
+                    "ناموجود"
+                  ) : balance < BigInt(chosen.price) ? (
+                    "موجودی کافی نیست"
+                  ) : (
+                    <button
+                      className="primary"
+                      onClick={async (e) => {
+                        e.currentTarget.disabled = true;
+                        try {
+                          const o = await mock.reserve(
+                            chosen.id,
+                            chosen.price,
+                            chosen.rate,
+                            expires,
+                          );
+                          record([o, ...orders]);
+                          openOrder(o);
+                        } catch {
+                          fail(
+                            "قیمت یا زمان اعتبار تغییر کرد. دوباره انتخاب کنید.",
+                          );
+                          void load();
+                        }
+                      }}
+                    >
+                      تأیید خرید آزمایشی
+                    </button>
+                  ))}
+              </>
+            )}
+            {sheet === "جزئیات سفارش" && detail && (
+              <>
+                <h2>
+                  <Check />
+                  {products.find((p) => p.id === detail.product)?.name} ·{" "}
+                  {products.find((p) => p.id === detail.product)?.country}
+                </h2>
+                <bdi>{detail.id}</bdi>
+                <p>
+                  {date(detail.time)} · ثبت آزمایشی ← {detail.status}
+                </p>
+                <b>{money(detail.amount)}</b>
+                <p>لغو غیرفعال · بازگشت وجه ثبت نشده</p>
+                <button onClick={() => show(support)}>{support}</button>
+              </>
+            )}
+          </motion.section>
+        </div>
+      )}
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  <MotionConfig reducedMotion="user">
+    <App />
+  </MotionConfig>,
+);
