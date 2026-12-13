@@ -23,7 +23,7 @@ import {
   Check,
   ArrowRight,
 } from "lucide-react";
-import { motion, MotionConfig } from "motion/react";
+import { keyFor, startingBalance, type Credit } from "./storage";
 import "@fontsource-variable/vazirmatn";
 import "./style.css";
 import { mock, names, products, type Order } from "./provider";
@@ -54,8 +54,9 @@ type Telegram = {
   };
   HapticFeedback?: { selectionChanged(): void };
 };
-const tg = (window as Window & { Telegram?: { WebApp: Telegram } }).Telegram
-  ?.WebApp;
+const tg = __STAGING__
+  ? undefined
+  : (window as Window & { Telegram?: { WebApp: Telegram } }).Telegram?.WebApp;
 const user = tg?.initDataUnsafe.user;
 const nav = ["خانه", "فروشگاه", "سفارش‌ها", "کیف پول", "حساب من"];
 const icons = [House, ShoppingBag, ClipboardList, Wallet, UserRound];
@@ -64,7 +65,7 @@ const statuses = ["همه سفارش‌ها", "فعال", "تکمیل‌شده",
 const support = "پشتیبانی";
 const policies: Record<string, string> = {
   [support]:
-    "برای پیگیری، شناسه سفارش را به پشتیبانی @mdln_ai ارسال کنید. اطلاعات بانکی نفرستید.",
+    "پیام آزمایشی فقط در همین مرورگر ذخیره می‌شود. اطلاعات شخصی وارد نکنید.",
   "حریم خصوصی":
     "داده‌های این نسخه فقط در مرورگر شما ذخیره می‌شوند. با پاک کردن داده‌های سایت حذف می‌شوند.",
   "شرایط استفاده":
@@ -127,12 +128,31 @@ function App() {
     [detail, inspect] = useState<Order>();
   const [announcement] = useSaved("announcement", "");
   const [balanceVisible, setVisible] = useState(false);
-  const balance = orders.reduce((v, o) => v - BigInt(o.amount), 1500000n);
+  const [credits, credit] = useSaved<Credit[]>("credits", []);
+  const [tickets, send] = useSaved<string[]>("tickets", []);
+  const [message, write] = useState("");
+  const [touch, start] = useState(0);
+  const balance = orders.reduce(
+    (v, o) => v - BigInt(o.amount),
+    startingBalance(credits),
+  );
+  const [loading, busy] = useState(true);
+  useEffect(() => {
+    const refresh = (e: StorageEvent) => {
+      if (e.key === keyFor("pricing")) void load();
+    };
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, []);
   const load = () =>
     mock
       .catalog()
-      .then(set)
-      .catch(() => fail("خطا در دریافت فهرست"));
+      .then((data) => {
+        set(data);
+        if (!sheet) fail("");
+      })
+      .catch(() => fail("خطا در دریافت فهرست"))
+      .finally(() => busy(false));
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
@@ -191,7 +211,11 @@ function App() {
         <Admin toggle={toggle} />
       </Suspense>
     );
-  if (import.meta.env.PROD && import.meta.env.VITE_SANDBOX !== "true")
+  if (
+    !__STAGING__ &&
+    import.meta.env.PROD &&
+    import.meta.env.VITE_SANDBOX !== "true"
+  )
     return <main>اتصال امن به میدلاین هنوز فعال نشده است.</main>;
   const avatar = user?.photo_url ? (
     <img className="avatar" src={user.photo_url} />
@@ -302,7 +326,7 @@ function App() {
               pick(p);
               fail("");
               expire(Date.now() + 120000);
-              setVisible(false);
+              setVisible(!hidden);
               view([p.id, ...recent.filter((x) => x !== p.id)].slice(0, 3));
               show("بررسی خرید");
             }}
@@ -388,12 +412,17 @@ function App() {
       <div className="demo">
         نسخه آزمایشی · داده‌ها و خریدها شبیه‌سازی شده‌اند
       </div>
-      <motion.div
-        key={page}
-        initial={{ opacity: 0, x: -10 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.2 }}
-      >
+      {error && !items.length && (
+        <button
+          onClick={() => {
+            busy(true);
+            void load();
+          }}
+        >
+          تلاش مجدد
+        </button>
+      )}
+      <div key={page} className="page">
         {page === 0 && (
           <>
             {wallet}
@@ -477,7 +506,13 @@ function App() {
                 ))}
               </select>
             </h2>
-            {error && !items.length ? error : countries(list)}
+            {loading ? (
+              <div className="loading" />
+            ) : error && !items.length ? (
+              error
+            ) : (
+              countries(list)
+            )}
           </>
         )}
         {page === 2 && (
@@ -519,6 +554,18 @@ function App() {
                 />
               </label>
             </div>
+            {credits
+              .filter(
+                (c) =>
+                  Number(c.amount) >= +min &&
+                  (!since || c.time >= Date.parse(since)),
+              )
+              .map((c) => (
+                <section className="row" key={c.time}>
+                  شارژ آزمایشی <small>{date(c.time)}</small>
+                  {money(c.amount)}
+                </section>
+              ))}
             {rows(
               orders.filter(
                 (o) =>
@@ -577,8 +624,9 @@ function App() {
             <p>MDLN · v1.0</p>
           </>
         )}
-      </motion.div>
+      </div>
       <nav>
+        <i style={{ transform: "translateX(" + -100 * page + "%)" }} />
         {nav.map((n, i) => {
           const Icon = icons[i];
           return (
@@ -587,7 +635,6 @@ function App() {
               aria-current={page === i ? "page" : undefined}
               onClick={() => go(i)}
             >
-              {page === i && <motion.i layoutId="pill" />}
               <Icon />
               {n}
             </button>
@@ -596,16 +643,17 @@ function App() {
       </nav>
       {sheet && (
         <div className="shade" onClick={() => show("")}>
-          <motion.section
+          <section
             role="dialog"
             aria-label={sheet}
             className="sheet"
-            initial={{ y: 260 }}
-            animate={{ y: 0 }}
-            drag="y"
-            dragConstraints={{ top: 0, bottom: 0 }}
-            onDragEnd={(_, v) => {
-              if (v.offset.y > 80) show("");
+            onTouchStart={(e) => start(e.touches[0].clientY)}
+            onTouchEnd={(e) => {
+              if (
+                !e.currentTarget.scrollTop &&
+                e.changedTouches[0].clientY - touch > 85
+              )
+                show("");
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -616,8 +664,37 @@ function App() {
               </button>
             </header>
             {policies[sheet]}
+            {sheet === "افزایش موجودی" && (
+              <button
+                className="primary"
+                onClick={() => {
+                  credit([{ amount: "1000000", time: Date.now() }, ...credits]);
+                  show("اعتبار آزمایشی اضافه شد");
+                }}
+              >
+                افزودن ۱٬۰۰۰٬۰۰۰ ریال آزمایشی
+              </button>
+            )}
             {sheet === support && (
-              <a href="https://t.me/mdln_ai">ارتباط با ربات</a>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (message.trim()) {
+                    send([message.trim(), ...tickets]);
+                    write("");
+                    show("پیام آزمایشی ثبت شد");
+                  }
+                }}
+              >
+                <input
+                  aria-label="پیام"
+                  required
+                  maxLength={300}
+                  value={message}
+                  onChange={(e) => write(e.target.value)}
+                />
+                <button>ثبت پیام</button>
+              </form>
             )}
             {sheet === "بررسی خرید" && chosen && (
               <>
@@ -633,7 +710,7 @@ function App() {
                   <button onClick={() => setVisible(!balanceVisible)}>
                     موجودی و مانده <Eye />
                   </button>
-                  {(!hidden || balanceVisible) &&
+                  {balanceVisible &&
                     money(balance) +
                       " ← " +
                       money(balance - BigInt(chosen.price))}
@@ -686,14 +763,10 @@ function App() {
                 <button onClick={() => show(support)}>{support}</button>
               </>
             )}
-          </motion.section>
+          </section>
         </div>
       )}
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(
-  <MotionConfig reducedMotion="user">
-    <App />
-  </MotionConfig>,
-);
+createRoot(document.getElementById("root")!).render(<App />);

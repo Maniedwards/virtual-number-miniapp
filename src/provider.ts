@@ -1,3 +1,4 @@
+import { read } from "./storage";
 import { quote, initial, type Settings } from "./pricing";
 export const names = [
   "تلگرام",
@@ -50,7 +51,7 @@ export interface Provider {
   ): Promise<Order>;
 }
 export function settings(): Settings {
-  return JSON.parse(localStorage.getItem("pricing") || "null") ?? initial;
+  return read("pricing", initial);
 }
 function sandboxCatalog() {
   const s = settings();

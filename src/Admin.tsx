@@ -1,3 +1,4 @@
+import { startingBalance, type Credit } from "./storage";
 import { useState } from "react";
 import {
   Menu,
@@ -58,7 +59,8 @@ const icons = [
 ];
 const scopes = ["فروش ثابت", "محصول", "سرویس و کشور", "سرویس", "کشور", "عمومی"];
 export default function Admin({ toggle }: { toggle: React.ReactNode }) {
-  if (import.meta.env.PROD) return <main>دسترسی مدیریت بسته است.</main>;
+  if (!__STAGING__ && import.meta.env.PROD)
+    return <main>دسترسی مدیریت بسته است.</main>;
   return <Console toggle={toggle} />;
 }
 function Console({ toggle }: { toggle: React.ReactNode }) {
@@ -69,6 +71,8 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
       "log",
       [],
     );
+  const [credits] = useSaved<Credit[]>("credits", []);
+  const [tickets] = useSaved<string[]>("tickets", []);
   const [orders] = useSaved<Order[]>("orders", []);
   const [note, say] = useState(""),
     [query, search] = useState(""),
@@ -111,6 +115,12 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
   if (scope === 0 && !rule.fixed) delete draft.rules[key];
   let preview;
   try {
+    if (scope === 0 && !rule.fixed) throw Error();
+    quote(
+      { ...draft, rules: { global: { ...rule, until: undefined } } },
+      id,
+      buy,
+    );
     preview = quote(draft, id, buy);
   } catch {
     preview = null;
@@ -576,7 +586,11 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
             <div className="panel fields">
               <label>
                 نرخ دلار به ریال
-                <input value={rate} onChange={(e) => setRate(e.target.value)} />
+                <input
+                  dir="ltr"
+                  value={rate}
+                  onChange={(e) => setRate(e.target.value)}
+                />
               </label>
               <label>
                 افزایش نرخ (ریال)
@@ -618,7 +632,12 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
         {tab === 2 && (
           <div className="panel">
             مانده آزمایشی ·{" "}
-            {money(orders.reduce((b, o) => b - BigInt(o.amount), 1500000n))}
+            {money(
+              orders.reduce(
+                (b, o) => b - BigInt(o.amount),
+                startingBalance(credits),
+              ),
+            )}
           </div>
         )}
         {[1, 2, 3, 4, 16].includes(tab) && (
@@ -626,11 +645,19 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
             <div className="actions">
               <label>
                 از تاریخ
-                <input type="date" onChange={(e) => from(e.target.value)} />
+                <input
+                  type="date"
+                  value={since}
+                  onChange={(e) => from(e.target.value)}
+                />
               </label>
               <label>
                 تا تاریخ
-                <input type="date" onChange={(e) => to(e.target.value)} />
+                <input
+                  type="date"
+                  value={until}
+                  onChange={(e) => to(e.target.value)}
+                />
               </label>
             </div>
             <a
@@ -692,8 +719,48 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
             </button>
           </section>
         )}
-        {[10, 11, 12, 15, 17].includes(tab) && (
-          <p>این بخش تا اتصال امن به سرور غیرفعال است.</p>
+        {tab === 10 && (
+          <section className="panel">
+            تأمین‌کننده محلی · {fa(products.length)} محصول آزمایشی
+            <button onClick={() => go(7)}>مشاهده محصولات</button>
+          </section>
+        )}
+        {[2, 3, 11].includes(tab) && (
+          <>
+            <h2>شارژهای آزمایشی</h2>
+            {credits.length ? (
+              credits.map((c) => (
+                <div className="row" key={c.time}>
+                  {date(c.time)} · {money(c.amount)}
+                </div>
+              ))
+            ) : (
+              <p>شارژی ثبت نشده است.</p>
+            )}
+          </>
+        )}
+        {tab === 12 && (
+          <section className="panel">
+            هیچ بازگشت وجهی ثبت نشده است.
+            <button onClick={() => go(4)}>مشاهده سفارش‌ها</button>
+          </section>
+        )}
+        {tab === 15 &&
+          (tickets.length ? (
+            tickets.map((t, i) => (
+              <div className="panel" key={i}>
+                {t}
+              </div>
+            ))
+          ) : (
+            <p>پیامی ثبت نشده است.</p>
+          ))}
+        {tab === 17 && (
+          <section className="panel">
+            حالت آزمایشی · ذخیره محلی
+            <button onClick={() => go(9)}>تنظیم نرخ و فروش</button>
+            <a href="/">بازگشت به فروشگاه</a>
+          </section>
         )}
       </section>
     </div>

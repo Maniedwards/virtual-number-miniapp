@@ -1,12 +1,18 @@
-import { useState } from "react";
+import { keyFor, read } from "./storage";
+import { useState, useEffect } from "react";
 export function useSaved<T>(key: string, initial: T): [T, (v: T) => void] {
-  const [v, set] = useState<T>(
-    () => JSON.parse(localStorage.getItem(key) || "null") ?? initial,
-  );
+  const [v, set] = useState<T>(() => read(key, initial));
+  useEffect(() => {
+    const refresh = (event: StorageEvent) => {
+      if (event.key === keyFor(key)) set(read(key, initial));
+    };
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, [key]);
   return [
     v,
     (x) => {
-      localStorage.setItem(key, JSON.stringify(x));
+      localStorage.setItem(keyFor(key), JSON.stringify(x));
       set(x);
     },
   ];

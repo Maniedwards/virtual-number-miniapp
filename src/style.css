@@ -602,3 +602,50 @@ td {
     width: 50%;
   }
 }
+nav i {
+  inset: 8px 8px 8px auto;
+  width: calc((100% - 16px) / 5);
+  transition: transform 0.24s cubic-bezier(0.2, 0.85, 0.3, 1);
+}
+.page {
+  animation: arrive 0.2s ease-out;
+}
+.sheet {
+  animation: rise 0.26s cubic-bezier(0.2, 0.85, 0.3, 1.04);
+}
+.shade {
+  animation: fade 0.18s ease-out;
+}
+@keyframes arrive {
+  from {
+    opacity: 0.3;
+    transform: translateX(-10px);
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(70%);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .sheet,
+  .shade,
+  nav i {
+    animation: none;
+    transition: none;
+  }
+}
+@media (max-width: 374px) {
+  .country small {
+    line-height: 1.35;
+  }
+  .sheet {
+    padding-inline: 14px;
+  }
+}

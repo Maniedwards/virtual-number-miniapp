@@ -7,7 +7,8 @@
     "build": "tsc && vite build",
     "test": "vitest run",
     "lint": "eslint src",
-    "test:db": "node tests/database.mjs"
+    "test:db": "node tests/database.mjs",
+    "staging": "tsc && vite build --mode staging --outDir dist-stage && node scripts/preview.mjs"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "^5.3.1",
