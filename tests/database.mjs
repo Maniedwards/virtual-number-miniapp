@@ -37,3 +37,44 @@ assert.equal(
   2,
 );
 await db.close();
+
+const { createStore } = await import("../scripts/sandbox.mjs");
+const run = createStore(":memory:");
+const buy = {
+  id: "s0/c0",
+  price: "690000",
+  rate: "1500000",
+  plan: "آمریکا",
+  expires: Date.now() + 90000,
+  due: "690000",
+  coupon: "",
+  operation: crypto.randomUUID(),
+};
+assert.throws(() =>
+  run("test", "config", { name: "pricing", value: {} }, false),
+);
+assert.equal(run("test", "buy", buy, false).balance, "810000");
+assert.equal(run("test", "buy", buy, false).orders.length, 1);
+assert.throws(() => run("test", "buy", { ...buy, due: "1" }, false));
+assert.throws(() =>
+  run(
+    "test",
+    "buy",
+    { ...buy, due: "1", operation: crypto.randomUUID() },
+    false,
+  ),
+);
+assert.equal(run("test", "state", {}, false).balance, "810000");
+assert.equal(run("other", "state", {}, false).balance, "1500000");
+const credit = { operation: crypto.randomUUID() };
+assert.equal(run("test", "credit", credit, false).balance, "1810000");
+assert.equal(run("test", "credit", credit, false).balance, "1810000");
+assert.throws(() =>
+  run("test", "admin-notes", { notes: { ticket: "sample" } }, false),
+);
+assert.equal(
+  run("test", "admin-notes", { notes: { ticket: "sample" } }, true).notes
+    .ticket,
+  "sample",
+);
+assert.equal(run("test", "state", {}, false).notes, undefined);

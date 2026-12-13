@@ -37,9 +37,22 @@ export const initial: Settings = {
   costs: {},
   off: [],
 };
-export function quote(s: Settings, id: string, cost: string, now = Date.now()) {
+export function quote(
+  s: Settings,
+  id: string,
+  cost: string,
+  now = Date.now(),
+  category?: string,
+) {
   const [service, country] = id.split("/");
-  const keys = ["fixed:" + id, "product:" + id, id, service, country, "global"];
+  const keys = [
+    "fixed:" + id,
+    "product:" + id,
+    id,
+    ...(category && category !== "numbers" ? [] : [service, country]),
+    "category:" + (category ?? service),
+    "global",
+  ];
   const key = keys.find(
     (k) => s.rules[k] && (!s.rules[k].until || s.rules[k].until! > now),
   )!;
