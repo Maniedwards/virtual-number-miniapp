@@ -2,6 +2,8 @@ import { lazy, Suspense, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
   House,
+  Sparkles,
+  Package,
   ShoppingBag,
   ClipboardList,
   Wallet,
@@ -26,7 +28,7 @@ import {
 import { keyFor, startingBalance, type Credit } from "./storage";
 import "@fontsource-variable/vazirmatn";
 import "./style.css";
-import { mock, names, products, type Order } from "./provider";
+import { discounted, mock, names, products, type Order } from "./provider";
 import { money, fa, date, useSaved } from "./ui";
 const admin = location.pathname === "/admin";
 const Admin = lazy(() => import("./Admin"));
@@ -76,6 +78,7 @@ const policies: Record<string, string> = {
     "پرداخت با ستاره‌های تلگرام هنوز فعال نیست. انتقال بانکی و TON غیرفعال‌اند.",
 };
 function Logo({ i }: { i: number }) {
+  if (i >= 6) return i === 6 ? <Sparkles /> : <Package />;
   return i === 5 ? (
     <Globe size={38} />
   ) : (
@@ -119,6 +122,10 @@ function App() {
     [recent, view] = useSaved<string[]>("recent", []);
   const [orders, record] = useSaved<Order[]>("orders", []),
     [notify, toggleNotify] = useSaved("notify", false);
+  const [category, setCategory] = useState(0);
+  const [coupon, setCoupon] = useState("");
+  const valid = !coupon.trim() || coupon.trim().toUpperCase() === "MDLN10";
+  const due = chosen ? discounted(chosen.price, valid ? coupon : "") : "0";
   const [tab, filter] = useState(0),
     [fav, only] = useState(false);
   const [min, amount] = useState(""),
@@ -179,6 +186,7 @@ function App() {
   }, []);
   function go(p: number) {
     jump(p);
+    setCategory(0);
     show("");
     only(false);
     search("");
@@ -323,6 +331,7 @@ function App() {
           <button
             className="country"
             onClick={() => {
+              setCoupon("");
               pick(p);
               fail("");
               expire(Date.now() + 120000);
@@ -331,11 +340,11 @@ function App() {
               show("بررسی خرید");
             }}
           >
-            <span className="flag">{p.flag}</span>
+            <span className="flag">{p.prefix ? p.flag : <Logo i={p.i} />}</span>
             <span>
-              {p.country}
+              {p.prefix ? p.country : p.name}
               <small>
-                {p.name} · <bdi>+{fa(p.prefix)}</bdi> ·{" "}
+                {p.prefix ? <>{p.name} · <bdi>+{fa(p.prefix)}</bdi></> : p.duration} ·{" "}
                 {p.stock ? fa(p.stock) + " عدد" : "ناموجود"}
               </small>
             </span>
@@ -362,10 +371,21 @@ function App() {
     ) : (
       <p>موردی پیدا نشد.</p>
     );
+  const categories = (
+    <div className="tabs" aria-label="دسته‌بندی فروشگاه">
+      {["شماره مجازی", "هوش مصنوعی", "محصولات دیجیتال"].map((title, i) => (
+        <button key={title} aria-pressed={page === 1 && !fav && category === i}
+          className={page === 1 && !fav && category === i ? "active" : ""}
+          onClick={() => { go(1); setCategory(i); }}>
+          {title}
+        </button>
+      ))}
+    </div>
+  );
   const list = items
     .filter(
       (p) =>
-        (fav ? favorites.includes(p.id) : query || service === p.i) &&
+        (fav ? favorites.includes(p.id) : category ? p.i === category + 5 : p.i < 6 && (query || service === p.i)) &&
         (p.name + p.country + "+" + p.prefix)
           .toLowerCase()
           .includes(query.trim().toLowerCase()),
@@ -426,6 +446,8 @@ function App() {
         {page === 0 && (
           <>
             {wallet}
+            <h2>خدمات میدلاین</h2>
+            {categories}
             {announcement && (
               <section className="panel">{announcement}</section>
             )}
@@ -468,10 +490,11 @@ function App() {
         )}
         {page === 1 && (
           <>
+            {categories}
             <label className="line">
               <Search />
               <input
-                placeholder="جستجوی کشور، کد یا سرویس"
+                placeholder={category || fav ? "جستجوی محصول" : "جستجوی کشور، کد یا سرویس"}
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
@@ -483,15 +506,15 @@ function App() {
                 <Heart />
               </button>
             </label>
-            <h2>برای کدام سرویس؟</h2>
+            {!category && !fav && <><h2>برای کدام سرویس؟</h2>
             {grid}
             <h2>
               نوع شماره
               <i />
               <small>اجاره آزمایشی · ۳۰ دقیقه</small>
-            </h2>
+            </h2></>}
             <h2>
-              کشورها
+              {fav ? "علاقه‌مندی‌ها" : category ? "اشتراک‌های نمونه" : "کشورها"}
               <i />
               <select value={sort} onChange={(e) => orderBy(+e.target.value)}>
                 {[
@@ -621,6 +644,12 @@ function App() {
                   <ChevronLeft />
                 </button>
               ))}
+            <details className="panel">
+              <summary>همکاری در فروش · محاسبه آزمایشی</summary>
+              <p>نمونه پورسانت ۵٪ برای سفارش‌های آزمایشی این مرورگر</p>
+              <b>{money(orders.reduce((sum, o) => sum + BigInt(o.amount) / 20n, 0n))}</b>
+              <small>صرفاً برای نمایش محاسبه است و به کیف پول واریز نمی‌شود.</small>
+            </details>
             <p>MDLN · v1.0</p>
           </>
         )}
@@ -703,9 +732,13 @@ function App() {
                   {chosen.name} · {chosen.country}
                 </h2>
                 <p>
-                  اجاره آزمایشی {chosen.duration} · بدون صدور شماره یا امکان لغو
+                  {chosen.prefix ? "اجاره آزمایشی ۳۰ دقیقه · بدون صدور شماره یا امکان لغو" : "اشتراک نمونه ۳۰ روزه · بدون فعال‌سازی واقعی"}
                 </p>
-                قیمت نهایی <b>{money(chosen.price)}</b>
+                <label>کد تخفیف آزمایشی · MDLN10
+                  <input dir="ltr" value={coupon} onChange={e => setCoupon(e.target.value)} />
+                </label>
+                {!valid ? <p role="alert">کد معتبر نیست</p> : coupon.trim() && <p>تخفیف {money(BigInt(chosen.price) - BigInt(due))}</p>}
+                قیمت نهایی <b>{money(due)}</b>
                 <p>
                   <button onClick={() => setVisible(!balanceVisible)}>
                     موجودی و مانده <Eye />
@@ -713,12 +746,12 @@ function App() {
                   {balanceVisible &&
                     money(balance) +
                       " ← " +
-                      money(balance - BigInt(chosen.price))}
+                      money(balance - BigInt(due))}
                 </p>
                 {error ||
                   (!chosen.stock ? (
                     "ناموجود"
-                  ) : balance < BigInt(chosen.price) ? (
+                  ) : !valid ? null : balance < BigInt(due) ? (
                     "موجودی کافی نیست"
                   ) : (
                     <button
@@ -731,6 +764,7 @@ function App() {
                             chosen.price,
                             chosen.rate,
                             expires,
+                            coupon,
                           );
                           record([o, ...orders]);
                           openOrder(o);
