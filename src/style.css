@@ -882,3 +882,176 @@ header > div {
   font-weight: 700;
   text-align: end;
 }
+
+.production-header {
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.production-header h1,
+.production-header strong {
+  font-size: 15px;
+}
+.production-header .brand {
+  margin-inline: auto;
+}
+.production-header .avatar,
+.production-header button,
+.production-support {
+  min-width: 40px;
+  min-height: 40px;
+}
+.production-header .avatar {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.production-support {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 9px;
+  color: var(--fg);
+  background: var(--face);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  text-decoration: none;
+}
+.production-wallet {
+  min-height: 142px;
+  padding-inline-end: 34%;
+}
+.production-wallet .line {
+  gap: 6px;
+  font-size: 14px;
+}
+.wallet-actions {
+  margin-block: 14px 5px;
+}
+.number-heading {
+  font-size: 15px;
+  gap: 7px;
+}
+.number-heading button {
+  color: var(--accent);
+  white-space: nowrap;
+  font-size: 12px;
+  gap: 3px;
+}
+.number-heading small {
+  margin: 0;
+}
+.number-grid button {
+  min-width: 0;
+  padding-inline: 4px;
+}
+.number-grid .logo {
+  object-fit: contain;
+}
+.service-logo-telegram,
+.service-logo-whatsapp,
+.service-logo-instagram {
+  border-radius: 12px;
+}
+.dark .service-logo-openai {
+  filter: invert(1);
+}
+.number-note {
+  color: var(--soft);
+  font-size: 12px;
+  margin-block: 0 8px;
+}
+.number-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.number-search input {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+.number-row {
+  padding-block: 2px;
+}
+.number-row .number-country {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  flex: 1;
+  min-height: 48px;
+  text-align: start;
+  gap: 6px;
+}
+.number-row .number-country small {
+  font-size: 10px;
+}
+.number-row .number-price {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.number-row .favorite-button {
+  min-height: 44px;
+  min-width: 32px;
+}
+.favorite-button[aria-pressed="true"],
+.number-search button[aria-pressed="true"] {
+  color: var(--accent);
+}
+.transaction-filters input {
+  width: 100%;
+  min-width: 0;
+}
+.production-order {
+  justify-content: flex-start;
+  gap: 10px;
+}
+.production-order > span:last-child {
+  margin-inline-start: auto;
+  text-align: end;
+}
+.production-details {
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100%, 540px);
+  max-height: 80vh;
+  margin: 0 auto;
+  color: var(--fg);
+}
+.production-details::backdrop {
+  background: #070a18b3;
+}
+.production-details header {
+  justify-content: space-between;
+}
+@media (max-width: 360px) {
+  .production-header {
+    gap: 5px;
+  }
+  .production-wallet {
+    padding-inline-end: 27%;
+  }
+  .number-row {
+    padding-inline: 7px;
+  }
+  .number-row .flag {
+    font-size: 18px;
+  }
+}
+
+.service-logo-whatsapp {
+  background: #18c652;
+  padding: 4px;
+  filter: none;
+}
+.service-logo-instagram {
+  background: radial-gradient(
+    circle at 20% 100%,
+    #ffc300,
+    #ee1263 48%,
+    #7135df 85%
+  );
+  padding: 4px;
+  filter: none;
+}

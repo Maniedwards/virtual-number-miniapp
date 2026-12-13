@@ -6,15 +6,44 @@ import {
   UserRound,
   Wallet,
   ClipboardList,
+  ArrowRight,
   Moon,
   Sun,
 } from "lucide-react";
 import "@fontsource-variable/vazirmatn";
 import "./style.css";
 import type { AccountView } from "./midline";
-import { date, money } from "./ui";
+import { date, fa, money } from "./ui";
+import {
+  DetailsDialog,
+  NumberCatalog,
+  SupportLink,
+  Transactions,
+  usePreference,
+  WalletCard,
+} from "./production-views";
+import {
+  numberServices,
+  rentalMinutes,
+  type SampleNumber,
+} from "./virtual-number-fixture";
 
-type TelegramApp = { initData: string; ready: () => void };
+type TelegramApp = {
+  initData: string;
+  initDataUnsafe?: { user?: { photo_url?: string } };
+  ready: () => void;
+};
+const telegram = (window as Window & { Telegram?: { WebApp?: TelegramApp } })
+  .Telegram?.WebApp;
+const photo = telegram?.initDataUnsafe?.user?.photo_url;
+const avatarUrl = photo?.startsWith("https://") ? photo : undefined;
+function legacyTheme() {
+  try {
+    return localStorage.getItem("mdln-v2-theme") === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
 type ResponseData = {
   account: AccountView;
   products:
@@ -43,13 +72,34 @@ function App() {
   const [data, setData] = useState<ResponseData>();
   const [error, fail] = useState("");
   const [attempt, retry] = useState(0);
-  const [dark, setDark] = useState(
-    () => localStorage.getItem("mdln-v2-theme") === "dark",
+  const [theme, setTheme] = usePreference("mdln-v2-theme-mode", legacyTheme());
+  const dark = theme === "dark";
+  const [hidden, setHidden] = usePreference("mdln-v2-balance-hidden", false);
+  const [favorites, setFavorites] = usePreference<string[]>(
+    "mdln-v2-number-favorites",
+    [],
   );
+  const [service, select] =
+    useState<(typeof numberServices)[number]["id"]>("telegram");
+  const [sample, inspect] = useState<SampleNumber>();
+  const [order, openOrder] = useState<AccountView["orders"][number]>();
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    localStorage.setItem("mdln-v2-theme", dark ? "dark" : "light");
   }, [dark]);
+  function go(path: string) {
+    if (active.path === path) return;
+    history.pushState(null, "", base + path);
+    navigate(currentSection());
+    window.scrollTo(0, 0);
+  }
+  function showWallet() {
+    go("wallet");
+    requestAnimationFrame(() => {
+      const transactions = document.getElementById("wallet-transactions");
+      transactions?.focus({ preventScroll: true });
+      transactions?.scrollIntoView({ block: "start" });
+    });
+  }
   useEffect(() => {
     const controller = new AbortController();
     const signal = AbortSignal.any([
@@ -57,9 +107,6 @@ function App() {
       AbortSignal.timeout(10000),
     ]);
     async function load() {
-      const telegram = (
-        window as Window & { Telegram?: { WebApp?: TelegramApp } }
-      ).Telegram?.WebApp;
       telegram?.ready?.();
       if (!telegram?.initData) {
         fail("این صفحه را از مینی‌اپ تلگرام باز کنید.");
@@ -104,7 +151,12 @@ function App() {
         }
         if (!result.ok) throw Error();
         const view: ResponseData = await result.json();
-        if (view.account?.unit !== "TOMAN") throw Error();
+        if (
+          view.account?.unit !== "TOMAN" ||
+          !Array.isArray(view.account.orders) ||
+          (view.products !== null && !Array.isArray(view.products))
+        )
+          throw Error();
         setData(view);
       } catch {
         if (!controller.signal.aborted)
@@ -117,13 +169,55 @@ function App() {
 
   const account = data?.account;
   const wallet = account?.wallet;
+  const numbers = {
+    service,
+    select,
+    favorites,
+    inspect,
+    favorite(id: string) {
+      setFavorites(
+        favorites.includes(id)
+          ? favorites.filter((item) => item !== id)
+          : [...favorites, id],
+      );
+    },
+  };
   return (
     <main className="production-app">
-      <header>
+      <header className="production-header">
+        {active.path ? (
+          <button aria-label="بازگشت به خانه" onClick={() => go("")}>
+            <ArrowRight size={18} />
+          </button>
+        ) : avatarUrl ? (
+          <img
+            className="avatar"
+            src={avatarUrl}
+            alt=""
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <span className="avatar" aria-hidden="true">
+            {account?.displayName.trim().charAt(0) || "M"}
+          </span>
+        )}
+        <div>
+          {active.path ? (
+            <h1>{active.title}</h1>
+          ) : (
+            <strong>
+              {account ? "سلام، " + account.displayName + " عزیز" : "خوش آمدید"}
+            </strong>
+          )}
+        </div>
         <span className="brand">MDLN</span>
-        <h1>{active.title}</h1>
-        <button aria-label="تغییر تم" onClick={() => setDark(!dark)}>
-          {dark ? <Sun /> : <Moon />}
+        <SupportLink />
+        <button
+          aria-label="تغییر تم"
+          aria-pressed={dark}
+          onClick={() => setTheme(dark ? "light" : "dark")}
+        >
+          {dark ? <Sun size={18} /> : <Moon size={18} />}
         </button>
       </header>
       {error ? (
@@ -142,34 +236,28 @@ function App() {
         <p role="status">در حال دریافت اطلاعات…</p>
       ) : (
         <>
-          {active.path === "" && <h2>خوش آمدید، {account.displayName}</h2>}
-          {["", "wallet"].includes(active.path) &&
-            (wallet ? (
-              <article className="hero">
-                <div className="art" />
-                موجودی کیف پول<strong>{money(wallet.balance)}</strong>
-              </article>
-            ) : (
-              <p>کیف پول پیدا نشد.</p>
-            ))}
+          {["", "wallet"].includes(active.path) && (
+            <WalletCard
+              wallet={wallet}
+              hidden={hidden}
+              toggle={() => setHidden(!hidden)}
+              showWallet={showWallet}
+            />
+          )}
           {active.path === "wallet" && wallet && (
-            <>
-              <h2>گردش کیف پول</h2>
-              {wallet.transactions.length === 0 && <p>گردشی ثبت نشده است.</p>}
-              {wallet.transactions.map((transaction, index) => (
-                <section className="row" key={index}>
-                  <span>
-                    {transaction.reference}
-                    <small>{date(transaction.at)}</small>
-                  </span>
-                  <bdi>{money(transaction.deltaToman)}</bdi>
-                </section>
-              ))}
-            </>
+            <Transactions wallet={wallet} />
+          )}
+          {["", "store"].includes(active.path) && (
+            <NumberCatalog
+              key={active.path}
+              state={numbers}
+              store={active.path === "store"}
+              openStore={() => go("store")}
+            />
           )}
           {["", "store"].includes(active.path) && (
             <>
-              <h2>محصولات</h2>
+              <h2>محصولات میدلاین</h2>
               {data.products === null ? (
                 <p>فهرست محصولات در دسترس نیست.</p>
               ) : (
@@ -197,14 +285,23 @@ function App() {
             <>
               {account.orders.length === 0 && <p>سفارشی ثبت نشده است.</p>}
               {account.orders.map((o) => (
-                <article key={o.reference} className="panel">
-                  <h2>{o.title}</h2>
-                  <p>{o.status}</p>
-                  <small>
-                    {o.reference} · {date(o.at)}
-                  </small>
-                  <bdi>{money(o.amount)}</bdi>
-                </article>
+                <button
+                  key={o.reference}
+                  className="row production-order"
+                  onClick={() => openOrder(o)}
+                >
+                  <ClipboardList size={20} />
+                  <span>
+                    <strong>{o.title}</strong>
+                    <small>
+                      <bdi>{o.reference}</bdi> · {date(o.at)}
+                    </small>
+                  </span>
+                  <span>
+                    <bdi>{money(o.amount)}</bdi>
+                    <small>{o.status}</small>
+                  </span>
+                </button>
               ))}
             </>
           )}
@@ -225,10 +322,7 @@ function App() {
               )
                 return;
               event.preventDefault();
-              if (active.path === path) return;
-              history.pushState(null, "", base + path);
-              navigate(currentSection());
-              window.scrollTo(0, 0);
+              go(path);
             }}
             aria-current={path === active.path ? "page" : undefined}
           >
@@ -237,6 +331,39 @@ function App() {
           </a>
         ))}
       </nav>
+      {sample && (
+        <DetailsDialog
+          title="جزئیات شمارهٔ نمونه"
+          close={() => inspect(undefined)}
+        >
+          <h2>
+            {sample.service.name} · {sample.flag} {sample.name}
+          </h2>
+          <p>
+            کد کشور <bdi>+{fa(sample.dial)}</bdi> · اجارهٔ {fa(rentalMinutes)}{" "}
+            دقیقه
+          </p>
+          <p>
+            {fa(sample.stock)} عدد · <bdi>{money(sample.price)}</bdi>
+          </p>
+          <p>قیمت و موجودی نمونه‌اند. خرید و کسر موجودی غیرفعال است.</p>
+        </DetailsDialog>
+      )}
+      {order && (
+        <DetailsDialog title="جزئیات سفارش" close={() => openOrder(undefined)}>
+          <h2>{order.title}</h2>
+          <p>
+            <bdi>{order.reference}</bdi>
+          </p>
+          <p>
+            {date(order.at)} · {order.status}
+          </p>
+          <strong>{money(order.amount)}</strong>
+          <p>
+            <SupportLink label />
+          </p>
+        </DetailsDialog>
+      )}
     </main>
   );
 }
