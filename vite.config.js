@@ -7,6 +7,11 @@ export default defineConfig(({ mode }) => ({
       transformIndexHtml: {
         order: "pre",
         handler(html) {
+          if (mode === "production")
+            return html.replace(
+              /<script[\s\S]*?<\/script>/,
+              '<script type="module" src="/src/main.tsx"></script>',
+            );
           return mode === "staging"
             ? html.replace(
                 /<script[\s\S]*?<\/script>/,

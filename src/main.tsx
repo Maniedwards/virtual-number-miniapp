@@ -1,7 +1,14 @@
-import { lazy, Suspense, useState, useEffect } from "react";
+import { fixture, offers } from "./fixtures";
+import { discount, flatten, subscription } from "./commerce";
+import { initialize, sandbox, warn } from "./session";
+import { Carousel, Mark, popular } from "./Carousel";
+import { useMemo, lazy, Suspense, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
   House,
+  Bell,
+  CalendarDays,
+  Handshake,
   Sparkles,
   Package,
   ShoppingBag,
@@ -28,8 +35,23 @@ import {
 import { keyFor, startingBalance, type Credit } from "./storage";
 import "@fontsource-variable/vazirmatn";
 import "./style.css";
-import { discounted, mock, names, products, type Order } from "./provider";
+import { mock, currentCatalog, names, type Order } from "./provider";
 import { money, fa, date, useSaved } from "./ui";
+const Details = lazy(() =>
+  import("./Services").then((m) => ({ default: m.Details })),
+);
+const Tickets = lazy(() =>
+  import("./Services").then((m) => ({ default: m.Tickets })),
+);
+const Notices = lazy(() =>
+  import("./Services").then((m) => ({ default: m.Notices })),
+);
+const Affiliate = lazy(() =>
+  import("./Services").then((m) => ({ default: m.Affiliate })),
+);
+const Subscriptions = lazy(() =>
+  import("./Services").then((m) => ({ default: m.Subscriptions })),
+);
 const admin = location.pathname === "/admin";
 const Admin = lazy(() => import("./Admin"));
 type Telegram = {
@@ -69,7 +91,7 @@ const policies: Record<string, string> = {
   [support]:
     "پیام آزمایشی فقط در همین مرورگر ذخیره می‌شود. اطلاعات شخصی وارد نکنید.",
   "حریم خصوصی":
-    "داده‌های این نسخه فقط در مرورگر شما ذخیره می‌شوند. با پاک کردن داده‌های سایت حذف می‌شوند.",
+    "اطلاعات نمایشی در مرورگر و پایگاه موقت آزمایشی ذخیره می‌شوند. پاک کردن داده‌های مرورگر رکورد سرور را حذف نمی‌کند. اطلاعات شخصی وارد نکنید.",
   "شرایط استفاده":
     "این محیط تنها برای آزمایش است. شماره واقعی صادر نمی‌شود. فقط استفاده قانونی و مجاز است.",
   "پرسش‌های متداول":
@@ -112,7 +134,13 @@ function App() {
     ),
   );
   const [sheet, show] = useState("");
-  const [items, set] = useState<Item[]>([]),
+  const [items, set] = useState<Item[]>(() => {
+      try {
+        return admin ? [] : currentCatalog();
+      } catch {
+        return [];
+      }
+    }),
     [error, fail] = useState("");
   const [service, select] = useState(0),
     [query, search] = useState(""),
@@ -121,11 +149,22 @@ function App() {
     [favorites, save] = useSaved<string[]>("favorites", []),
     [recent, view] = useSaved<string[]>("recent", []);
   const [orders, record] = useSaved<Order[]>("orders", []),
-    [notify, toggleNotify] = useSaved("notify", false);
-  const [category, setCategory] = useState(0);
+    [catalog] = useSaved("catalog", fixture),
+    [codes] = useSaved("offers", offers),
+    [days] = useSaved("reminder", 5);
+  const products = useMemo(() => flatten(catalog, true), [catalog]);
+  const [category, setCategory] = useState("numbers");
   const [coupon, setCoupon] = useState("");
-  const valid = !coupon.trim() || coupon.trim().toUpperCase() === "MDLN10";
-  const due = chosen ? discounted(chosen.price, valid ? coupon : "") : "0";
+  const [operation, operationId] = useState("");
+  const [ticketOrder, related] = useState("");
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      tick(Date.now());
+      if (!admin) void load();
+    }, 60000);
+    return () => clearInterval(timer);
+  }, []);
   const [tab, filter] = useState(0),
     [fav, only] = useState(false);
   const [min, amount] = useState(""),
@@ -136,17 +175,41 @@ function App() {
   const [announcement] = useSaved("announcement", "");
   const [balanceVisible, setVisible] = useState(false);
   const [credits, credit] = useSaved<Credit[]>("credits", []);
-  const [tickets, send] = useSaved<string[]>("tickets", []);
-  const [message, write] = useState("");
+  const { valid, due, off } = chosen
+    ? discount(chosen, coupon, codes, orders, "sandbox", now)
+    : { valid: false, due: "0", off: "0" };
+  const subscriptions = orders.filter((o) => o.expires && o.expires > now);
+  function review(p: Item) {
+    operationId(crypto.randomUUID());
+    tick(Date.now());
+    setCoupon("");
+    pick(p);
+    fail("");
+    expire(Date.now() + 120000);
+    setVisible(!hidden);
+    show("بررسی خرید");
+  }
+  function open(p: Item) {
+    view([p.id, ...recent.filter((x) => x !== p.id)].slice(0, 3));
+    pick(p);
+    if (p.prefix) review(p);
+    else show("جزئیات محصول");
+  }
+  function browse(id: string) {
+    go(1);
+    setCategory(id);
+  }
   const [touch, start] = useState(0);
+  const [creditId, setCreditId] = useState("");
   const balance = orders.reduce(
     (v, o) => v - BigInt(o.amount),
     startingBalance(credits),
   );
-  const [loading, busy] = useState(true);
+  const [loading, busy] = useState(!items.length);
   useEffect(() => {
     const refresh = (e: StorageEvent) => {
-      if (e.key === keyFor("pricing")) void load();
+      if (["pricing", "catalog", "orders"].some((k) => e.key === keyFor(k)))
+        void load();
     };
     window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);
@@ -164,7 +227,7 @@ function App() {
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
   useEffect(() => {
-    if (!admin) void load();
+    if (!admin && !items.length) void load();
     const viewport = () => {
       if (tg) {
         document.documentElement.style.setProperty(
@@ -186,7 +249,7 @@ function App() {
   }, []);
   function go(p: number) {
     jump(p);
-    setCategory(0);
+    setCategory("numbers");
     show("");
     only(false);
     search("");
@@ -219,11 +282,7 @@ function App() {
         <Admin toggle={toggle} />
       </Suspense>
     );
-  if (
-    !__STAGING__ &&
-    import.meta.env.PROD &&
-    import.meta.env.VITE_SANDBOX !== "true"
-  )
+  if (!__STAGING__ && import.meta.env.PROD)
     return <main>اتصال امن به میدلاین هنوز فعال نشده است.</main>;
   const avatar = user?.photo_url ? (
     <img className="avatar" src={user.photo_url} />
@@ -261,7 +320,13 @@ function App() {
         <small>{name} · MDLN ۰۰۱</small>
       </article>
       <div className="actions">
-        <button className="primary" onClick={() => show("افزایش موجودی")}>
+        <button
+          className="primary"
+          onClick={() => {
+            setCreditId(crypto.randomUUID());
+            show("افزایش موجودی");
+          }}
+        >
           <Plus />
           افزایش موجودی
         </button>
@@ -303,12 +368,12 @@ function App() {
   const rows = (list: Order[]) =>
     list.length ? (
       list.map((o) => {
-        const p = products.find((p) => p.id === o.product)!;
+        const p = products.find((p) => p.id === o.product);
         return (
           <button className="row" key={o.id} onClick={() => openOrder(o)}>
-            <Logo i={p.i} />
+            <Logo i={p?.i ?? 7} />
             <span>
-              {p.name} · {p.country}
+              {o.title ?? p?.name} · {o.plan ?? p?.country}
               <small>
                 {date(o.time)} · {o.id.slice(0, 6)}
               </small>
@@ -331,21 +396,27 @@ function App() {
           <button
             className="country"
             onClick={() => {
-              setCoupon("");
-              pick(p);
-              fail("");
-              expire(Date.now() + 120000);
-              setVisible(!hidden);
-              view([p.id, ...recent.filter((x) => x !== p.id)].slice(0, 3));
-              show("بررسی خرید");
+              open(p);
             }}
           >
-            <span className="flag">{p.prefix ? p.flag : <Logo i={p.i} />}</span>
+            <span className="flag">
+              {p.prefix ? (
+                p.flag
+              ) : (
+                <Mark good={catalog.goods.find((g) => g.id === p.group)} />
+              )}
+            </span>
             <span>
               {p.prefix ? p.country : p.name}
               <small>
-                {p.prefix ? <>{p.name} · <bdi>+{fa(p.prefix)}</bdi></> : p.duration} ·{" "}
-                {p.stock ? fa(p.stock) + " عدد" : "ناموجود"}
+                {p.prefix ? (
+                  <>
+                    {p.name} · <bdi>+{fa(p.prefix)}</bdi>
+                  </>
+                ) : (
+                  p.duration
+                )}{" "}
+                · {p.stock ? fa(p.stock) + " عدد" : "ناموجود"}
               </small>
             </span>
             <b>{money(p.price)}</b>
@@ -373,19 +444,29 @@ function App() {
     );
   const categories = (
     <div className="tabs" aria-label="دسته‌بندی فروشگاه">
-      {["شماره مجازی", "هوش مصنوعی", "محصولات دیجیتال"].map((title, i) => (
-        <button key={title} aria-pressed={page === 1 && !fav && category === i}
-          className={page === 1 && !fav && category === i ? "active" : ""}
-          onClick={() => { go(1); setCategory(i); }}>
-          {title}
-        </button>
-      ))}
+      {catalog.categories
+        .filter((c) => !c.hidden)
+        .map((c) => (
+          <button
+            key={c.id}
+            className={category === c.id && !fav ? "active" : ""}
+            onClick={() => browse(c.id)}
+          >
+            {c.title}
+          </button>
+        ))}
     </div>
   );
-  const list = items
+  const list = (
+    page !== 1 ? [] : fav || category === "numbers" ? items : popular(items)
+  )
     .filter(
       (p) =>
-        (fav ? favorites.includes(p.id) : category ? p.i === category + 5 : p.i < 6 && (query || service === p.i)) &&
+        (fav
+          ? favorites.includes(p.id)
+          : category !== "numbers"
+            ? p.category === category
+            : p.prefix && (query || service === p.i)) &&
         (p.name + p.country + "+" + p.prefix)
           .toLowerCase()
           .includes(query.trim().toLowerCase()),
@@ -424,7 +505,16 @@ function App() {
           )}
         </div>
         <b className="brand">MDLN</b>
-        <button aria-label={support} onClick={() => show(support)}>
+        <button aria-label="اعلان‌ها" onClick={() => show("اعلان‌ها")}>
+          <Bell />
+        </button>
+        <button
+          aria-label={support}
+          onClick={() => {
+            related("");
+            show(support);
+          }}
+        >
           <Headset />
         </button>
         {toggle}
@@ -447,27 +537,115 @@ function App() {
           <>
             {wallet}
             <h2>خدمات میدلاین</h2>
-            {categories}
+            <div className="grid quick">
+              {[
+                Smartphone,
+                Sparkles,
+                Package,
+                CalendarDays,
+                Handshake,
+                Headset,
+              ].map((Icon, i) => {
+                const cat = catalog.categories.find(
+                  (c) => c.id === ["numbers", "ai", "digital"][i],
+                );
+                const title =
+                  cat?.title ??
+                  ["", "", "", "اشتراک‌های من", "همکاری در فروش", support][i];
+                if (cat?.hidden) return null;
+                return (
+                  <button
+                    key={i}
+                    onClick={() => {
+                      if (cat) browse(cat.id);
+                      else {
+                        related("");
+                        show(title);
+                      }
+                    }}
+                  >
+                    <span className="glyph">
+                      <Icon />
+                    </span>
+                    {title}
+                  </button>
+                );
+              })}
+            </div>
             {announcement && (
               <section className="panel">{announcement}</section>
             )}
-            <h2>
-              <Smartphone />
-              شماره مجازی
-              <i />
-              <button onClick={() => go(1)}>
-                مشاهده همه <ChevronLeft size={16} />
-              </button>
-            </h2>
-            {grid}
-            <h2>
-              <Flag />
-              کشورها <i />
-              {names[service]}
-            </h2>
-            {items.length
-              ? countries(items.filter((p) => p.i === service).slice(0, 3))
-              : error || <div className="loading" />}
+            {popular(items).length > 0 && (
+              <>
+                <h2>
+                  محصولات منتخب
+                  <i />
+                  <button onClick={() => browse(popular(items)[0].category)}>
+                    مشاهده محصولات
+                  </button>
+                </h2>
+                <Carousel items={items} goods={catalog.goods} open={open} />
+              </>
+            )}
+            {!!subscriptions.length && (
+              <>
+                <h2>اشتراک‌های فعال</h2>
+                {subscriptions.slice(0, 3).map((o) => (
+                  <button
+                    className="row"
+                    key={o.id}
+                    onClick={() => show("اشتراک‌های من")}
+                  >
+                    {o.title}
+                    <small>
+                      {subscription(o, days).status} ·{" "}
+                      {fa(subscription(o, days).left)} روز
+                    </small>
+                  </button>
+                ))}
+              </>
+            )}
+            {codes
+              .filter(
+                (c) =>
+                  c.active &&
+                  (!c.start || Date.parse(c.start) <= now) &&
+                  (!c.end || now < Date.parse(c.end)),
+              )
+              .map((c) => (
+                <div className="row" key={c.code}>
+                  کد تخفیف آزمایشی <bdi>{c.code}</bdi>
+                  {c.kind === "fixed" ? money(c.value) : c.value + "٪"}
+                </div>
+              ))}
+            {catalog.categories.some(
+              (c) => c.id === "numbers" && !c.hidden,
+            ) && (
+              <>
+                <h2>
+                  <Smartphone />
+                  شماره مجازی
+                  <i />
+                  <button onClick={() => go(1)}>
+                    مشاهده همه <ChevronLeft size={16} />
+                  </button>
+                </h2>
+                {grid}
+                <h2>
+                  <Flag />
+                  کشورها <i />
+                  {names[service]}
+                </h2>
+                {items.length
+                  ? countries(items.filter((p) => p.i === service).slice(0, 3))
+                  : error ||
+                    (loading ? (
+                      <div className="loading" />
+                    ) : (
+                      <p>کالایی موجود نیست.</p>
+                    ))}{" "}
+              </>
+            )}
             {!!orders.length && (
               <>
                 <h2>سفارش‌های اخیر</h2>
@@ -494,7 +672,11 @@ function App() {
             <label className="line">
               <Search />
               <input
-                placeholder={category || fav ? "جستجوی محصول" : "جستجوی کشور، کد یا سرویس"}
+                placeholder={
+                  category !== "numbers" || fav
+                    ? "جستجوی محصول"
+                    : "جستجوی کشور، کد یا سرویس"
+                }
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
@@ -506,15 +688,23 @@ function App() {
                 <Heart />
               </button>
             </label>
-            {!category && !fav && <><h2>برای کدام سرویس؟</h2>
-            {grid}
+            {category === "numbers" && !fav && (
+              <>
+                <h2>برای کدام سرویس؟</h2>
+                {grid}
+                <h2>
+                  نوع شماره
+                  <i />
+                  <small>اجاره آزمایشی · ۳۰ دقیقه</small>
+                </h2>
+              </>
+            )}
             <h2>
-              نوع شماره
-              <i />
-              <small>اجاره آزمایشی · ۳۰ دقیقه</small>
-            </h2></>}
-            <h2>
-              {fav ? "علاقه‌مندی‌ها" : category ? "اشتراک‌های نمونه" : "کشورها"}
+              {fav
+                ? "علاقه‌مندی‌ها"
+                : category !== "numbers"
+                  ? "محصولات"
+                  : "کشورها"}
               <i />
               <select value={sort} onChange={(e) => orderBy(+e.target.value)}>
                 {[
@@ -623,9 +813,12 @@ function App() {
                 </button>
               ))}
             </div>
-            <button className="row" onClick={() => toggleNotify(!notify)}>
-              اعلان محلی {notify ? "روشن" : "خاموش"}
-            </button>
+            {["اعلان‌ها", "اشتراک‌های من", "همکاری در فروش"].map((v) => (
+              <button className="row" key={v} onClick={() => show(v)}>
+                {v}
+                <ChevronLeft />
+              </button>
+            ))}
             <button
               className="row"
               onClick={() => {
@@ -644,12 +837,6 @@ function App() {
                   <ChevronLeft />
                 </button>
               ))}
-            <details className="panel">
-              <summary>همکاری در فروش · محاسبه آزمایشی</summary>
-              <p>نمونه پورسانت ۵٪ برای سفارش‌های آزمایشی این مرورگر</p>
-              <b>{money(orders.reduce((sum, o) => sum + BigInt(o.amount) / 20n, 0n))}</b>
-              <small>صرفاً برای نمایش محاسبه است و به کیف پول واریز نمی‌شود.</small>
-            </details>
             <p>MDLN · v1.0</p>
           </>
         )}
@@ -676,6 +863,7 @@ function App() {
             role="dialog"
             aria-label={sheet}
             className="sheet"
+            key={sheet}
             onTouchStart={(e) => start(e.touches[0].clientY)}
             onTouchEnd={(e) => {
               if (
@@ -696,35 +884,62 @@ function App() {
             {sheet === "افزایش موجودی" && (
               <button
                 className="primary"
-                onClick={() => {
-                  credit([{ amount: "1000000", time: Date.now() }, ...credits]);
+                onClick={async (e) => {
+                  const button = e.currentTarget;
+                  button.disabled = true;
+                  try {
+                    if (__STAGING__) {
+                      const result = await sandbox("credit", {
+                        operation: creditId,
+                      });
+                      if (!credit(result.credits)) return;
+                    } else
+                      credit([
+                        { amount: "1000000", time: Date.now() },
+                        ...credits,
+                      ]);
+                  } catch {
+                    button.disabled = false;
+                    warn();
+                    return;
+                  }
                   show("اعتبار آزمایشی اضافه شد");
                 }}
               >
                 افزودن ۱٬۰۰۰٬۰۰۰ ریال آزمایشی
               </button>
             )}
-            {sheet === support && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (message.trim()) {
-                    send([message.trim(), ...tickets]);
-                    write("");
-                    show("پیام آزمایشی ثبت شد");
-                  }
-                }}
-              >
-                <input
-                  aria-label="پیام"
-                  required
-                  maxLength={300}
-                  value={message}
-                  onChange={(e) => write(e.target.value)}
+            <Suspense fallback={<div className="loading" />}>
+              {sheet === support && (
+                <Tickets orders={orders} order={ticketOrder} />
+              )}
+              {sheet === "اعلان‌ها" && (
+                <Notices {...{ credits, orders, announcement }} />
+              )}
+              {sheet === "همکاری در فروش" && <Affiliate />}
+              {sheet === "جزئیات محصول" && chosen && (
+                <Details
+                  key={chosen.id}
+                  item={chosen}
+                  goods={catalog.goods}
+                  {...{ items, review, open }}
                 />
-                <button>ثبت پیام</button>
-              </form>
-            )}
+              )}
+              {sheet === "اشتراک‌های من" && (
+                <Subscriptions
+                  orders={orders}
+                  support={(o) => {
+                    related(o.id);
+                    show(support);
+                  }}
+                  renew={(o) => {
+                    const p = items.find((p) => p.id === o.product);
+                    if (p) review(p);
+                    else show("این طرح در دسترس نیست");
+                  }}
+                />
+              )}
+            </Suspense>
             {sheet === "بررسی خرید" && chosen && (
               <>
                 <h2>
@@ -732,21 +947,33 @@ function App() {
                   {chosen.name} · {chosen.country}
                 </h2>
                 <p>
-                  {chosen.prefix ? "اجاره آزمایشی ۳۰ دقیقه · بدون صدور شماره یا امکان لغو" : "اشتراک نمونه ۳۰ روزه · بدون فعال‌سازی واقعی"}
+                  {chosen.prefix
+                    ? "اجاره آزمایشی ۳۰ دقیقه · بدون صدور شماره یا امکان لغو"
+                    : chosen.country + " · بدون فعال‌سازی واقعی"}
                 </p>
-                <label>کد تخفیف آزمایشی · MDLN10
-                  <input dir="ltr" value={coupon} onChange={e => setCoupon(e.target.value)} />
+                <label>
+                  کد تخفیف آزمایشی
+                  <input
+                    dir="ltr"
+                    value={coupon}
+                    onChange={(e) => setCoupon(e.target.value)}
+                  />
                 </label>
-                {!valid ? <p role="alert">کد معتبر نیست</p> : coupon.trim() && <p>تخفیف {money(BigInt(chosen.price) - BigInt(due))}</p>}
-                قیمت نهایی <b>{money(due)}</b>
+                {!valid && (
+                  <p role="alert">کد معتبر نیست یا شرایط استفاده برقرار نیست</p>
+                )}
+                <p>
+                  مبلغ اولیه · {money(chosen.price)}
+                  <br />
+                  تخفیف · {money(off)}
+                </p>
+                مبلغ قابل پرداخت <b>{money(due)}</b>
                 <p>
                   <button onClick={() => setVisible(!balanceVisible)}>
                     موجودی و مانده <Eye />
                   </button>
                   {balanceVisible &&
-                    money(balance) +
-                      " ← " +
-                      money(balance - BigInt(due))}
+                    money(balance) + " ← " + money(balance - BigInt(due))}
                 </p>
                 {error ||
                   (!chosen.stock ? (
@@ -759,14 +986,25 @@ function App() {
                       onClick={async (e) => {
                         e.currentTarget.disabled = true;
                         try {
-                          const o = await mock.reserve(
-                            chosen.id,
-                            chosen.price,
-                            chosen.rate,
+                          const input = {
+                            id: chosen.id,
+                            price: chosen.price,
+                            rate: chosen.rate,
                             expires,
                             coupon,
-                          );
-                          record([o, ...orders]);
+                            operation,
+                            due,
+                            plan: chosen.country,
+                          };
+                          const local = await mock.reserve(input, balance);
+                          const result = __STAGING__
+                            ? await sandbox("buy", input)
+                            : { orders: [local, ...orders] };
+                          const o = result.orders.find(
+                            (x) => x.id === operation,
+                          )!;
+                          if (!record(result.orders)) return;
+                          void load();
                           openOrder(o);
                         } catch {
                           fail(
@@ -785,8 +1023,11 @@ function App() {
               <>
                 <h2>
                   <Check />
-                  {products.find((p) => p.id === detail.product)?.name} ·{" "}
-                  {products.find((p) => p.id === detail.product)?.country}
+                  {detail.title ??
+                    products.find((p) => p.id === detail.product)?.name}{" "}
+                  ·{" "}
+                  {detail.plan ??
+                    products.find((p) => p.id === detail.product)?.country}
                 </h2>
                 <bdi>{detail.id}</bdi>
                 <p>
@@ -794,7 +1035,15 @@ function App() {
                 </p>
                 <b>{money(detail.amount)}</b>
                 <p>لغو غیرفعال · بازگشت وجه ثبت نشده</p>
-                <button onClick={() => show(support)}>{support}</button>
+                <p>{detail.instructions}</p>
+                <button
+                  onClick={() => {
+                    related(detail.id);
+                    show(support);
+                  }}
+                >
+                  {support}
+                </button>
               </>
             )}
           </section>
@@ -803,4 +1052,52 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+function Entry() {
+  const [status, set] = useState(__STAGING__ ? "loading" : "ok");
+  const [problem, report] = useState(false);
+  function start() {
+    set("loading");
+    void initialize()
+      .then(() => set("ok"))
+      .catch(() => set("error"));
+  }
+  useEffect(() => {
+    const onError = () => report(true);
+    window.addEventListener("storage-error", onError);
+    if (__STAGING__) start();
+    return () => window.removeEventListener("storage-error", onError);
+  }, []);
+  if (status === "loading")
+    return <main className="loading">در حال بارگذاری…</main>;
+  if (status === "error")
+    return (
+      <main>
+        ارتباط یا ذخیره‌سازی آزمایشی در دسترس نیست.
+        <button onClick={start}>تلاش مجدد</button>
+      </main>
+    );
+  return (
+    <>
+      {problem && (
+        <button
+          className="warning"
+          role="alert"
+          onClick={() => location.reload()}
+        >
+          تغییر تأیید نشد · بارگذاری مجدد
+        </button>
+      )}
+      <App />
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  import.meta.env.PROD && !__STAGING__ ? (
+    <main>
+      <h1>MDLN</h1>
+      <p>اتصال امن به میدلاین هنوز فعال نشده است.</p>
+    </main>
+  ) : (
+    <Entry />
+  ),
+);

@@ -1,3 +1,12 @@
+import { flatten } from "./commerce";
+import { fixture } from "./fixtures";
+import {
+  CatalogEditor,
+  Categories,
+  Inventory,
+  Discounts,
+} from "./CatalogAdmin";
+import { Tickets, Subscriptions, Affiliate } from "./Services";
 import { startingBalance, type Credit } from "./storage";
 import { useState } from "react";
 import {
@@ -21,19 +30,27 @@ import {
   ChartLine,
   Settings,
   History,
+  Folder,
+  CalendarDays,
+  Boxes,
+  Handshake,
 } from "lucide-react";
-import {
-  products,
-  cost,
-  settings,
-  names,
-  countries,
-  type Order,
-} from "./provider";
+import { cost, settings, names, countries, type Order } from "./provider";
 import { quote, usd, type Settings as Config, type Rule } from "./pricing";
 import { fa, date, money, useSaved } from "./ui";
+function percent(value: bigint, base: bigint) {
+  const n = ((value < 0n ? -value : value) * 10000n) / base;
+  return (
+    (value < 0n ? "−" : "") +
+    fa(n / 100n) +
+    "٫" +
+    String(n % 100n)
+      .padStart(2, "0")
+      .replace(/\d/g, (n) => "۰۱۲۳۴۵۶۷۸۹"[+n])
+  );
+}
 const titles =
-  "داشبورد|مدیریت کاربران|مدیریت کیف پول|تراکنش‌ها|سفارش‌ها|مدیریت سرویس‌ها|مدیریت کشورها|مدیریت محصولات|قیمت‌گذاری و سود|مدیریت نرخ ارز|تأمین‌کنندگان|پرداخت‌ها|بازگشت وجه|تخفیف‌ها|اطلاعیه‌ها|پشتیبانی|گزارش‌ها|تنظیمات|تاریخچه فعالیت‌ها".split(
+  "داشبورد|مدیریت کاربران|مدیریت کیف پول|تراکنش‌ها|سفارش‌ها|مدیریت سرویس‌ها|مدیریت کشورها|مدیریت محصولات|قیمت‌گذاری و سود|مدیریت نرخ ارز|تأمین‌کنندگان|پرداخت‌ها|بازگشت وجه|تخفیف‌ها|اطلاعیه‌ها|پشتیبانی|گزارش‌ها|تنظیمات|تاریخچه فعالیت‌ها|دسته‌بندی‌ها|اشتراک‌ها|موجودی محصولات|همکاری در فروش".split(
     "|",
   );
 const icons = [
@@ -56,8 +73,20 @@ const icons = [
   ChartLine,
   Settings,
   History,
+  Folder,
+  CalendarDays,
+  Boxes,
+  Handshake,
 ];
-const scopes = ["فروش ثابت", "محصول", "سرویس و کشور", "سرویس", "کشور", "عمومی"];
+const scopes = [
+  "فروش ثابت",
+  "محصول",
+  "سرویس و کشور",
+  "سرویس",
+  "کشور",
+  "عمومی",
+  "دسته‌بندی",
+];
 export default function Admin({ toggle }: { toggle: React.ReactNode }) {
   if (!__STAGING__ && import.meta.env.PROD)
     return <main>دسترسی مدیریت بسته است.</main>;
@@ -72,7 +101,10 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
       [],
     );
   const [credits] = useSaved<Credit[]>("credits", []);
-  const [tickets] = useSaved<string[]>("tickets", []);
+  const [c] = useSaved("catalog", fixture);
+  const products = flatten(c, true);
+  const [promo, setPromo] = useSaved("promo", "");
+  const [interval, setIntervalMinutes] = useSaved("rateInterval", 60);
   const [orders] = useSaved<Order[]>("orders", []);
   const [note, say] = useState(""),
     [query, search] = useState(""),
@@ -81,17 +113,27 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
     [id, edit] = useState(products[0].id);
   const p = products.find((v) => v.id === id)!;
   const [scope, choose] = useState(1),
-    [rule, change] = useState<Rule>({ markup: "25" }),
+    [rule, change] = useState<Rule>(
+      s.rules["product:" + p.id] ?? { markup: "25" },
+    ),
     [buy, pay] = useState(s.costs[id] || cost(p));
   const [rate, setRate] = useState(s.rate),
     [adjust, setAdjust] = useState(s.adjust),
     [step, setStep] = useState(s.step);
   const [since, from] = useState(""),
     [until, to] = useState("");
-  const keys = ["fixed:" + id, "product:" + id, id, ...id.split("/"), "global"];
+  const keys = [
+    "fixed:" + id,
+    "product:" + id,
+    id,
+    ...id.split("/"),
+    "global",
+    "category:" + p.category,
+  ];
   const key = keys[scope];
   function load(product: string, index: number) {
     const item = products.find((v) => v.id === product)!;
+    if (!item.prefix && [2, 3, 4].includes(index)) index = 1;
     edit(product);
     choose(index);
     pay(s.costs[product] || cost(item));
@@ -103,6 +145,7 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
           product,
           ...product.split("/"),
           "global",
+          "category:" + item.category,
         ][index]
       ] || { markup: "25" },
     );
@@ -121,7 +164,7 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
       id,
       buy,
     );
-    preview = quote(draft, id, buy);
+    preview = quote(draft, id, buy, Date.now(), p.category);
   } catch {
     preview = null;
   }
@@ -139,7 +182,9 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
           id,
           buy,
         );
-      products.forEach((v) => quote(next, v.id, cost(v)));
+      products.forEach((v) =>
+        quote(next, v.id, cost(v), Date.now(), v.category),
+      );
       save(next);
       log([{ state: next, title, time: Date.now() }, ...logs].slice(0, 100));
       say("✓ ذخیره شد · " + title);
@@ -266,7 +311,7 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
           </thead>
           <tbody>
             {filtered.slice(page * 6, page * 6 + 6).map((v) => {
-              const q = quote(s, v.id, cost(v)),
+              const q = quote(s, v.id, cost(v), Date.now(), v.category),
                 r = s.rules[q.key];
               return (
                 <tr key={v.id}>
@@ -401,7 +446,13 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
         </header>
         <div className="demo">مدیریت آزمایشی · فقط همین مرورگر</div>
         <output role="status">{note}</output>
-        {[0, 8, 9, 13].includes(tab) && rateCard}
+
+        {tab === 19 && <Categories />}
+        {tab === 20 && <Subscriptions orders={orders} admin />}
+        {tab === 21 && <Inventory />}
+        {tab === 22 && <Affiliate admin />}
+        {tab === 13 && <Discounts />}
+        {[0, 8, 9].includes(tab) && rateCard}
         {tab === 0 && (
           <>
             <div className="metrics">
@@ -445,14 +496,20 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
             {history}
           </>
         )}
-        {[8, 13].includes(tab) && (
+        {tab === 8 && (
           <>
             <article className="hero">
               قیمت فروش · {p.name} · {p.country}
               <strong>{preview ? money(preview.irr) : "ورودی نامعتبر"}</strong>
               {preview && (
                 <>
-                  قانون فعال · {scopes[keys.indexOf(preview.key)]}
+                  قانون فعال · {scopes[keys.indexOf(preview.key)]} ·{" "}
+                  {c.categories.find((x) => x.id === p.category)?.title}
+                  <small>
+                    افزایش روی هزینه{" "}
+                    {percent(preview.profit, preview.sale - preview.profit)}٪ ·
+                    حاشیه سود از فروش {percent(preview.profit, preview.sale)}٪
+                  </small>
                   <small>
                     فروش <bdi>${usd(preview.sale)} USD</bdi> · سود{" "}
                     <bdi>${usd(preview.profit)} USD</bdi> ·{" "}
@@ -493,11 +550,13 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
                     value={scope}
                     onChange={(e) => load(id, +e.target.value)}
                   >
-                    {scopes.map((v, i) => (
-                      <option key={v} value={i}>
-                        {v}
-                      </option>
-                    ))}
+                    {scopes.map((v, i) =>
+                      !p.prefix && [2, 3, 4].includes(i) ? null : (
+                        <option key={v} value={i}>
+                          {v}
+                        </option>
+                      ),
+                    )}
                   </select>
                 </label>
                 <label>
@@ -580,7 +639,8 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
             </form>
           </>
         )}
-        {[7, 8, 13].includes(tab) && table}
+        {[7, 8].includes(tab) && table}
+        {tab === 7 && <CatalogEditor />}
         {tab === 9 && (
           <>
             <div className="panel fields">
@@ -745,16 +805,33 @@ function Console({ toggle }: { toggle: React.ReactNode }) {
             <button onClick={() => go(4)}>مشاهده سفارش‌ها</button>
           </section>
         )}
-        {tab === 15 &&
-          (tickets.length ? (
-            tickets.map((t, i) => (
-              <div className="panel" key={i}>
-                {t}
-              </div>
-            ))
-          ) : (
-            <p>پیامی ثبت نشده است.</p>
-          ))}
+        {tab === 15 && <Tickets admin orders={orders} />}
+        {tab === 14 && (
+          <section className="panel">
+            <label>
+              پیام پیشنهاد ویژه
+              <input value={promo} onChange={(e) => setPromo(e.target.value)} />
+            </label>
+          </section>
+        )}
+        {tab === 9 && (
+          <section className="panel">
+            <h2>دریافت خودکار نرخ</h2>تا تأیید منبع نرخ ریالی غیرفعال است.
+            <label>
+              فاصله بررسی (دقیقه)
+              <select
+                value={interval}
+                onChange={(e) => setIntervalMinutes(+e.target.value)}
+              >
+                {[15, 30, 60, 120].map((n) => (
+                  <option key={n} value={n}>
+                    {fa(n)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </section>
+        )}
         {tab === 17 && (
           <section className="panel">
             حالت آزمایشی · ذخیره محلی

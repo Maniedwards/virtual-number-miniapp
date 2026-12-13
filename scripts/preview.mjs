@@ -1,3 +1,4 @@
+import { endpoint } from "./sandbox.mjs";
 import { createServer } from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import {
@@ -14,6 +15,7 @@ const dir = mkdtempSync(tmpdir() + "/mdln-");
 const pin = randomBytes(12).toString("hex");
 writeFileSync(dir + "/admin-code", pin, { mode: 0o600 });
 const sessions = new Map();
+const sandbox = endpoint(dir + "/sandbox.sqlite");
 const types = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css",
@@ -41,13 +43,15 @@ createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; connect-src 'none'; form-action 'self'; base-uri 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'",
+    "default-src 'self'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'",
   );
   res.setHeader("X-Content-Type-Options", "nosniff");
   const token = req.headers.cookie?.match(
     /(?:^|; *)mdln_stage=([a-f0-9]+)/,
   )?.[1];
   const allowed = sessions.get(token) > Date.now();
+  if (path.startsWith("/sandbox/"))
+    return sandbox(req, res, path.slice(9), allowed);
   if (req.method === "POST" && path === "/admin") {
     let body = "";
     try {
@@ -87,7 +91,7 @@ createServer(async (req, res) => {
     path === "/" || path === "/admin" ? "/index.html" : path,
   );
   if (!file) return res.writeHead(404).end();
-  if (path.startsWith("/assets/"))
+  if (path.startsWith("/assets/") && !path.startsWith("/assets/Admin-"))
     res.setHeader("Cache-Control", "private, max-age=3600, immutable");
   const gzip = req.headers["accept-encoding"]?.includes("gzip");
   if (gzip) res.setHeader("Content-Encoding", "gzip");

@@ -1,10 +1,11 @@
 """Run against npm run staging, passing only the private file path."""
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 import sys
 from urllib.parse import urlsplit
 origin='http://localhost:3000'
-out=Path('docs/screens')
+out=Path('docs/screens/phase9')
+out.mkdir(exist_ok=True)
 def run(browser,mode):
  context=browser.new_context(reduced_motion=mode,viewport={'width':390,'height':960})
  t=context.new_page()
@@ -22,7 +23,7 @@ def run(browser,mode):
  def snap(name):
   if mode=='reduce':
    t.wait_for_timeout(330)
-   t.screenshot(path=str(out/(name+'.png')))
+   t.screenshot(path=str(out/('regression-'+name+'.png')))
  def close():t.keyboard.press('Escape')
  def check():
   assert not errors,errors
@@ -64,6 +65,7 @@ def run(browser,mode):
  button('نمایش یا پنهان کردن')
  click('افزایش موجودی')
  t.click('.sheet .primary')
+ t.wait_for_selector('[aria-label="اعتبار آزمایشی اضافه شد"]')
  close()
  assert '۲٬۵۰۰٬۰۰۰' in t.inner_text('.hero')
  click('تراکنش‌ها')
@@ -147,17 +149,21 @@ def run(browser,mode):
  click('ذخیره نرخ')
  assert 'خطا' in t.inner_text('output')
  rate.fill('1600000')
- click('ذخیره نرخ')
- click('توقف فوری فروش')
+ with t.expect_response('**/sandbox/config') as updated:
+  click('ذخیره نرخ')
+ assert updated.value.ok
+ with t.expect_response("**/sandbox/config") as paused:
+  click("توقف فوری فروش")
+ assert paused.value.ok
  customer=context.new_page()
  customer.goto(origin)
  customer.wait_for_selector('.country')
  assert 'ناموجود' in customer.inner_text('.country')
  click('ادامه فروش')
- customer.wait_for_function("!document.querySelector('.country').innerText.includes('ناموجود')")
+ expect(customer.locator(".country").first).not_to_contain_text("ناموجود")
  assert '۱٬۶۰۰٬۰۰۰' in customer.inner_text('.country')
  button('اطلاعیه‌ها')
- t.locator('.workspace input').fill('اطلاعیه محلی')
+ t.locator('.workspace input').first.fill('اطلاعیه محلی')
  click('ذخیره')
  customer.get_by_text('اطلاعیه محلی').wait_for()
  assert customer.evaluate('JSON.parse(localStorage.getItem("mdln:stage:8:orders"))[0].amount')==home_balance
