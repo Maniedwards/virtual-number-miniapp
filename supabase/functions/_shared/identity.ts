@@ -24,7 +24,7 @@ export async function telegramId(
     !token ||
     !Number.isSafeInteger(time) ||
     time > now + 30 ||
-    time < now - 300 ||
+    time < now - 3600 ||
     !/^([a-f0-9]{2}){32}$/.test(hash) ||
     new Set(params.keys()).size !== params.size
   )
