@@ -1,0 +1,33 @@
+{
+  "name": "mdln",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test": "vitest run",
+    "lint": "eslint src",
+    "test:db": "node tests/database.mjs",
+    "staging": "tsc && vite build --mode staging --outDir dist-stage && node scripts/preview.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/vazirmatn": "^5.3.1",
+    "lucide-react": "^1.91.0",
+    "motion": "^15.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "simple-icons": "^13.21.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}
